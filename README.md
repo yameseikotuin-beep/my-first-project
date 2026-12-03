@@ -10,6 +10,7 @@
 | [React アプリ（開発中）](#react-アプリ開発中) | `react-app/` フォルダ | 必要（Vite） |
 | [AI肌分析・美容管理アプリ（開発中）](#ai肌分析美容管理アプリ開発中) | `skin-app/` フォルダ | 必要（Next.js） |
 | [整骨院・整体院向け WEB 予約システム](#整骨院整体院向け-web-予約システム) | `booking-app/` フォルダ | 必要（Next.js） |
+| 骨盤矯正LP（骨盤起こし整体） | `pelvis-lp/` フォルダ（詳しくは [pelvis-lp/README.md](pelvis-lp/README.md)） | 必要（Next.js） |
 
 ## ダイエット食事管理アプリ
 
