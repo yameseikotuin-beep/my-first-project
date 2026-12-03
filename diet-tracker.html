@@ -55,30 +55,72 @@
     background: var(--bg);
     color: var(--text);
     font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", system-ui, sans-serif;
-    padding-bottom: 40px;
+    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
   }
   header {
-    padding: 20px 16px 12px;
+    padding: 28px 16px 20px;
     text-align: center;
+    background: linear-gradient(120deg, #28a06f 0%, #1a9a92 100%);
   }
   header h1 {
     margin: 0;
-    font-size: 1.4rem;
-    letter-spacing: 0.02em;
+    font-size: 1.8rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.08);
   }
   header p {
-    margin: 4px 0 0;
-    color: var(--muted);
-    font-size: 0.85rem;
+    margin: 6px 0 0;
+    color: rgba(255,255,255,0.85);
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.25em;
   }
   main {
     max-width: 720px;
     margin: 0 auto;
     padding: 0 16px;
+  }
+  .page {
+    display: none;
+  }
+  .page.active {
     display: flex;
     flex-direction: column;
     gap: 16px;
   }
+  .bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 900;
+    max-width: 720px;
+    margin: 0 auto;
+    display: flex;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-bottom: none;
+    border-radius: 14px 14px 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .bottom-nav-btn {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 8px 4px 6px;
+    border: none;
+    background: none;
+    color: var(--muted);
+    font-size: 0.68rem;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .bottom-nav-btn .icon { font-size: 1.25rem; line-height: 1; }
+  .bottom-nav-btn.active { color: var(--primary); font-weight: 700; }
   .card {
     background: var(--card);
     border: 1px solid var(--border);
@@ -413,12 +455,169 @@
     white-space: nowrap;
   }
   .ghost-btn:hover { background: var(--bg); }
+  .recipe-link-btn {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    text-align: center;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--primary);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: none;
+    margin: 8px 0 14px;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .recipe-link-btn:hover { background: var(--card); }
+  .info-trigger {
+    display: inline-block;
+    background: none;
+    border: none;
+    padding: 0;
+    margin-top: 2px;
+    font-size: 0.78rem;
+    color: var(--primary);
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .info-trigger::before { content: "▸ "; }
+  .manual-card-trigger {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 6px;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text);
+    text-align: left;
+  }
+  .manual-card-trigger::before { content: none; }
+  .manual-card-trigger::after {
+    content: "開く ▸";
+    margin-left: auto;
+    font-size: 0.7rem;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .info-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(0,0,0,0.45);
+  }
+  .info-modal.open { display: flex; }
+  .info-modal-box {
+    background: var(--card);
+    border-radius: 14px;
+    width: 100%;
+    max-width: 480px;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--shadow);
+  }
+  .info-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    flex: 0 0 auto;
+  }
+  .info-modal-header h3 {
+    margin: 0;
+    font-size: 1rem;
+  }
+  .info-modal-close {
+    background: none;
+    border: none;
+    font-size: 1.1rem;
+    color: var(--muted);
+    cursor: pointer;
+    padding: 4px 8px;
+    line-height: 1;
+  }
+  .info-modal-body {
+    padding: 14px 16px;
+    overflow-y: auto;
+  }
+  .info-modal-body table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 6px;
+    font-size: 0.78rem;
+  }
+  .info-modal-body th, .info-modal-body td {
+    text-align: left;
+    padding: 6px 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .info-modal-body th {
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .recipe-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: var(--bg);
+    display: none;
+    flex-direction: column;
+  }
+  .recipe-modal.open { display: flex; }
+  .recipe-modal-bar {
+    display: flex;
+    justify-content: flex-end;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    background: var(--card);
+    flex: 0 0 auto;
+  }
+  .recipe-modal-frame {
+    flex: 1 1 auto;
+    width: 100%;
+    border: 0;
+    background: #fff;
+  }
   .inline-calc {
     display: flex;
     gap: 8px;
   }
   .inline-calc input { flex: 1; }
   .inline-calc .ghost-btn { white-space: nowrap; }
+  .ai-personality-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .ai-personality-row label {
+    font-size: 0.8rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .ai-personality-row select {
+    flex: 1;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 0.9rem;
+  }
   .advice-box {
     margin-top: 12px;
     padding: 12px 14px;
@@ -736,7 +935,7 @@
 <body>
 <header>
   <h1>🥗 ダイエット食事管理</h1>
-  <p>毎日の食事とカロリーを記録して、目標に近づこう</p>
+  <p>DIET &amp; MEAL TRACKER</p>
 </header>
 
 <div class="profile-bar" id="profileBar">
@@ -768,18 +967,27 @@
 <div class="auth-message" id="authMessage"></div>
 
 <main>
+  <div class="page active" id="page-home" data-page="home">
   <section class="card">
-    <details class="manual-card">
-      <summary><span>📖 アプリの使い方</span></summary>
-      <div class="manual-body">
+    <button type="button" class="info-trigger manual-card-trigger" data-target="guide-app-manual" data-title="📖 アプリの使い方">📖 アプリの使い方</button>
+    <div class="manual-body" id="guide-app-manual" hidden>
+        <h4>📱 画面構成</h4>
+        <p>画面下部のメニューから4つのページを切り替えられます。「🏠 ホーム」＝アプリの使い方・日付・本日のサマリー・パーソナルデータ・目標値・AI写真解析の設定、「🍽️ 記録」＝食事を記録・運動記録（入力）、「📋 履歴」＝記録一覧・運動記録一覧・カロリー推移グラフ、「⚖️ 体重」＝体重記録です。</p>
+
         <h4>👤 プロフィール</h4>
         <p>同じブラウザを複数人で使う場合、プロフィールを分けて記録できます（データは互いに混ざりません）。「+ 新規」で追加、「名前変更」「削除」も可能です。ログイン中はこの代わりにアカウントがプロフィールとして使われます。</p>
 
         <h4>☁️ クラウド同期</h4>
         <p>メールアドレスとパスワードでログインすると、記録がクラウド（Firestore）に保存され、別の端末・ブラウザから同じアカウントでログインすれば同じデータにアクセスできます。ログインしない場合は、このブラウザ内（localStorage）のみに保存されます。</p>
 
+        <h4>💾 データのバックアップ</h4>
+        <p>「🤖 AI写真解析の設定」の下にある「📤 エクスポート」で、現在のプロフィールの記録・設定をJSONファイルとしてダウンロードできます。「📥 インポート」でそのファイルを選ぶと、今のプロフィールのデータをファイルの内容で復元（上書き）できます。クラウド同期を使っていない場合の保険や、機種変更時のデータ移行に活用してください。</p>
+
+        <h4>⏰ 記録のリマインド</h4>
+        <p>「データのバックアップ」の下にある「リマインドを有効にする」をオンにすると、通知の許可を求められます。許可すると、設定した時刻までにその日の食事が1件も記録されていない場合に通知でお知らせします。ブラウザ・端末の通知機能に依存するため対応状況はさまざまで、特にiPhoneはホーム画面に追加したアプリとして開いている場合のみ対応します。また、このアプリを開いている（タブを閉じていない）間しか判定されないため、完全にアプリを閉じていると届かないことがあります。</p>
+
         <h4>🧍 パーソナルデータ・目標設定</h4>
-        <p>性別・年齢・身長・体重・活動レベル・目標（減量/維持/増量）・変化スピードを入力して「自動計算する」を押すと、BMR/TDEEから目標カロリーとPFC（たんぱく質/脂質/炭水化物）が算出されます。「この設定を反映する」を押すと下の「目標値」に反映されます。年齢・身長・体重を保存すると、初期設定が完了したとみなされ、「パーソナルデータ・目標設定」「目標値」「AI写真解析の設定」の3つの欄はページ下部（体重記録の下）に自動的に移動します。内容はいつでもそこから確認・変更できます。</p>
+        <p>性別・年齢・身長・体重・活動レベル・目標（減量/ボディメイク/維持/増量）・変化スピードを入力して「自動計算する」を押すと、BMR/TDEEから目標カロリーとPFC（たんぱく質/脂質/炭水化物）が算出されます。「この設定を反映する」を押すと下の「目標値」に反映されます。「ボディメイク」は軽い減量相当のカロリー設定に、たんぱく質を多めにすることで、脂肪を減らしつつ筋肉を維持・増加させたい場合に向いています（「たんぱく質」欄は2.0〜2.2への変更を推奨、下の「目安を見る」も参照）。</p>
 
         <h4>🎯 目標値</h4>
         <p>自動計算した後も、カロリー・PFCの各値を直接編集して保存できます。</p>
@@ -789,6 +997,7 @@
 
         <h4>📊 本日のサマリー</h4>
         <p>選択した日の目標カロリーに対する摂取量・残りと、PFCの合計・目標PFCとの比較を表示します。運動を記録した日は、消費カロリーが「残り」に自動的に反映されます。食物繊維・糖質・塩分を入力した記録がある日は、その合計もあわせて表示されます。「🤖 今日の食事をAIに評価してもらう」を押すと、その日の食事内容をAIが評価し、一言アドバイスを表示します。</p>
+        <p>評価の前にある「AIの性格」で、評価の口調を「やさしい」「ふつう」「きびしい」の3パターンから選べます。選んだ性格はこのプロフィールに保存され、次回以降もそのまま使われます。性格を変更すると、表示中の評価結果は内容が古くならないようリセットされます。</p>
 
         <h4>➕ 食事を記録</h4>
         <p>写真からのAI解析・食品名と分量からのAI計算・手動入力の3通りで記録できます。詳しくは「食事を記録」欄内の「食事記録の方法を見る」をご覧ください。「詳細な栄養素を追加」を開くと、食物繊維・糖質・塩分も記録できます（任意項目、AI解析・計算でも自動入力されます）。</p>
@@ -799,19 +1008,62 @@
         <h4>🍽️ 次の食事のおすすめ</h4>
         <p>「食事を記録」欄の「🤖 次の食事のおすすめを見る」を押すと、その日の残りカロリー・PFCと、すでに記録した食事内容を踏まえて、AIが次の食事の提案をしてくれます。食事を追加・削除したり日付を移動すると、内容が古くならないよう提案は自動的にリセットされます。</p>
 
-        <h4>🏃 運動記録</h4>
-        <p>運動内容・時間(分)を入力し、消費カロリーを手動入力するか「🤖 推定」でAIに概算してもらえます（パーソナルデータの体重が設定されていると、より精度の高い推定になります）。記録した消費カロリーは、その日の「本日のサマリー」の残りカロリーに自動的に加算されます。</p>
+        <h4>🍳 ダイエットレシピメーカー</h4>
+        <p>「食事を記録」欄の「🍳 レシピを探す」を押すと、別アプリの「ダイエットレシピメーカー」が画面いっぱいに開きます。高タンパク・低脂質なレシピを探したいときにご利用ください。右上の「✕ 閉じて食事管理に戻る」を押せば、いつでも元の画面に戻れます（ホーム画面に追加して使っている場合も同じボタンで戻れます）。データの自動連携はしていないため、レシピの栄養価をこのアプリに反映したい場合は、①〜④のいずれかの方法で改めて記録してください。</p>
 
-        <h4>🍽️ 記録一覧・📈 グラフ</h4>
-        <p>その日の記録一覧（削除も可能）と、直近14日間のカロリー推移グラフを確認できます。</p>
+        <h4>🏃 運動記録</h4>
+        <p>まず「種類」で有酸素運動／筋力トレーニングを選びます。有酸素運動は時間(分)、筋力トレーニングはセット数を入力し、運動内容とあわせて、消費カロリーを手動入力するか「🤖 推定」でAIに概算してもらえます（パーソナルデータの体重が設定されていると、より精度の高い推定になります）。「対応可能な運動の例を見る」で入力例を、「消費カロリーの目安を見る」でおおよその消費カロリーを確認できます。記録した消費カロリーは、その日の「本日のサマリー」の残りカロリーに自動的に加算されます。記録した運動の一覧は「📋 履歴」ページで確認できます。</p>
+
+        <h4>🍽️ 記録一覧・🏃 運動記録一覧・📈 グラフ</h4>
+        <p>「📋 履歴」ページで、その日の食事の記録一覧・運動の記録一覧（いずれも削除可能）と、直近14日間のカロリー推移グラフを確認できます。</p>
 
         <h4>⚖️ 体重記録</h4>
         <p>体重を記録すると、グラフと日別の数値一覧（前回との増減つき）の両方で確認できます。パーソナルデータで目標体重を設定していると、直近の記録から変化ペースを計算し、「あと何日・いつ頃に目標体重へ到達しそうか」の予測も表示されます。</p>
-      </div>
-    </details>
+    </div>
   </section>
 
-  <div id="setupSection">
+  <section class="card">
+    <div class="date-nav">
+      <button id="prevDay">‹</button>
+      <input type="date" id="datePicker">
+      <button id="nextDay">›</button>
+      <button id="todayBtn">今日</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>📊 本日のサマリー</h2>
+    <div class="summary-grid">
+      <div class="stat"><div class="label">目標</div><div class="value" id="sumTarget">0</div></div>
+      <div class="stat"><div class="label">摂取</div><div class="value" id="sumIntake">0</div></div>
+      <div class="stat"><div class="label">残り</div><div class="value" id="sumRemain">0</div></div>
+      <div class="stat"><div class="label">P/F/C</div><div class="value" id="sumPFC" style="font-size:0.8rem">0/0/0</div></div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressBar" style="width:0%"></div></div>
+      <div class="progress-caption"><span id="progressPct">0%</span><span id="progressNote"></span></div>
+    </div>
+    <div class="pfc-target-line" id="sumPFCTargetLine"></div>
+    <div class="pfc-target-line" id="sumExtraNutrients"></div>
+
+    <div class="ai-personality-row">
+      <label for="aiPersonality">AIの性格</label>
+      <select id="aiPersonality">
+        <option value="gentle">やさしい</option>
+        <option value="normal">ふつう</option>
+        <option value="strict">きびしい</option>
+      </select>
+    </div>
+    <button type="button" id="dailyAdviceBtn" class="primary-btn">🤖 今日の食事をAIに評価してもらう</button>
+    <p class="field-hint" id="dailyAdviceStatus"></p>
+    <div class="advice-box" id="dailyAdviceBox" style="display:none;">
+      <div class="advice-label">📝 評価</div>
+      <p id="dailyAdviceEvaluation"></p>
+      <div class="advice-label">💡 一言アドバイス</div>
+      <p id="dailyAdviceText"></p>
+    </div>
+  </section>
+
   <section class="card">
     <h2>🧍 パーソナルデータ・目標設定</h2>
     <form class="meal-form" id="personalForm">
@@ -852,6 +1104,7 @@
         <label>目標</label>
         <select id="pGoal">
           <option value="lose">減量</option>
+          <option value="bodyrecomp">ボディメイク（脂肪を減らして筋肉を増やす）</option>
           <option value="maintain">維持</option>
           <option value="gain">増量</option>
         </select>
@@ -868,30 +1121,31 @@
         <label>たんぱく質 (g / 体重1kgあたり)</label>
         <input type="number" id="pProteinPerKg" min="0.5" max="4" step="0.1" value="1.8">
         <p class="field-hint">迷ったら1.8のままでOK（ダイエット向けの標準値。体重×この値=たんぱく質g）</p>
-        <details class="field-guide">
-          <summary>目安を見る</summary>
+        <button type="button" class="info-trigger" data-target="guide-protein-ratio" data-title="たんぱく質係数の目安">目安を見る</button>
+        <div id="guide-protein-ratio" hidden>
           <table>
             <tr><th>目的</th><th>係数</th></tr>
             <tr><td>運動しない・健康維持</td><td>1.0〜1.2</td></tr>
             <tr><td>軽い運動習慣</td><td>1.2〜1.6</td></tr>
             <tr><td>ダイエット（筋肉を落とさず減量）</td><td>1.6〜2.2</td></tr>
+            <tr><td>ボディメイク（脂肪を減らして筋肉を増やす）</td><td>2.0〜2.2</td></tr>
             <tr><td>筋トレ・増量</td><td>1.6〜2.2</td></tr>
           </table>
-        </details>
+        </div>
       </div>
       <div>
         <label>脂質の割合（総カロリーの%）</label>
         <input type="number" id="pFatPct" min="10" max="50" step="1" value="25">
         <p class="field-hint">迷ったら25%のままでOK（標準的な配分。残りは自動で炭水化物になります）</p>
-        <details class="field-guide">
-          <summary>目安を見る</summary>
+        <button type="button" class="info-trigger" data-target="guide-fat-ratio" data-title="脂質の割合の目安">目安を見る</button>
+        <div id="guide-fat-ratio" hidden>
           <table>
             <tr><th>割合</th><th>特徴</th></tr>
             <tr><td>20%</td><td>やや低め。炭水化物を多く確保したい人向け</td></tr>
             <tr><td>25%（デフォルト）</td><td>標準的でバランスが良い</td></tr>
             <tr><td>30〜35%</td><td>脂質多め・炭水化物控えめにしたい人向け</td></tr>
           </table>
-        </details>
+        </div>
       </div>
       <button type="submit">自動計算する</button>
     </form>
@@ -925,9 +1179,8 @@
   <section class="card">
     <h2>🤖 AI写真解析の設定</h2>
 
-    <details class="manual-inline">
-      <summary>APIキーの取得・保存の手順を見る</summary>
-      <div class="manual-body">
+    <button type="button" class="info-trigger" data-target="guide-api-key" data-title="APIキーの取得・保存の手順">APIキーの取得・保存の手順を見る</button>
+    <div class="manual-body" id="guide-api-key" hidden>
         <h4>① APIキーを取得する</h4>
         <p><strong>必ずSafariやChromeなど通常のブラウザで開いてください。</strong>LINEなどのアプリ内で開いたページ（アプリ内ブラウザ）からだと、Googleのアカウント操作（プロジェクト作成やAPIキー発行）が正しく動作せず、原因の分かりにくいエラーになることがあります。</p>
         <ol>
@@ -963,8 +1216,7 @@
           <li><strong>「リクエストが不正です」</strong>：画像が壊れている、または大きすぎる可能性があります。別の写真で試すか、手動入力に切り替えてください。</li>
           <li>どのエラーでも、まず「🔍 診断する」ボタンを押すとキーの有効性やエラー内容をその場で確認できます。解決しない場合は、写真解析・食品名計算を使わず「③ 手動入力」で記録してください。</li>
         </ul>
-      </div>
-    </details>
+    </div>
 
     <div class="target-form">
       <div class="field" style="flex:1;min-width:220px;">
@@ -979,62 +1231,55 @@
     </p>
     <p class="field-hint" id="diagnoseResult"></p>
   </section>
+
+  <section class="card">
+    <h2>💾 データのバックアップ</h2>
+    <p class="field-hint">このプロフィールの記録・設定をファイルに書き出して保存したり、保存したファイルから復元したりできます。機種変更やブラウザのデータ消失に備えて、定期的なエクスポートをおすすめします。</p>
+    <div class="photo-actions" style="margin-top:10px;">
+      <button type="button" id="exportDataBtn" class="primary-btn">📤 エクスポート</button>
+      <button type="button" id="importDataBtn" class="ghost-btn">📥 インポート</button>
+    </div>
+    <input type="file" id="importDataInput" accept="application/json" style="display:none;">
+    <p class="field-hint" id="backupStatus"></p>
+  </section>
+
+  <section class="card">
+    <h2>⏰ 記録のリマインド</h2>
+    <p class="field-hint">設定した時刻になっても食事の記録がない場合、通知でお知らせします。対応は端末・ブラウザにより異なり（iPhoneはホーム画面に追加したアプリとして開いている場合のみ対応）、このアプリを開いている間（バックグラウンド含む）しか判定できないため、完全に閉じている間は届かないことがあります。</p>
+    <p class="field-hint"><label><input type="checkbox" id="reminderEnabled" style="width:auto;vertical-align:middle;"> リマインドを有効にする</label></p>
+    <div class="target-form">
+      <div class="field">
+        <label>時刻</label>
+        <input type="time" id="reminderTime" value="20:00">
+      </div>
+    </div>
+    <p class="field-hint" id="reminderStatus"></p>
+  </section>
   </div>
 
-  <section class="card">
-    <div class="date-nav">
-      <button id="prevDay">‹</button>
-      <input type="date" id="datePicker">
-      <button id="nextDay">›</button>
-      <button id="todayBtn">今日</button>
-    </div>
-  </section>
-
-  <section class="card">
-    <h2>📊 本日のサマリー</h2>
-    <div class="summary-grid">
-      <div class="stat"><div class="label">目標</div><div class="value" id="sumTarget">0</div></div>
-      <div class="stat"><div class="label">摂取</div><div class="value" id="sumIntake">0</div></div>
-      <div class="stat"><div class="label">残り</div><div class="value" id="sumRemain">0</div></div>
-      <div class="stat"><div class="label">P/F/C</div><div class="value" id="sumPFC" style="font-size:0.8rem">0/0/0</div></div>
-    </div>
-    <div class="progress-wrap">
-      <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressBar" style="width:0%"></div></div>
-      <div class="progress-caption"><span id="progressPct">0%</span><span id="progressNote"></span></div>
-    </div>
-    <div class="pfc-target-line" id="sumPFCTargetLine"></div>
-    <div class="pfc-target-line" id="sumExtraNutrients"></div>
-
-    <button type="button" id="dailyAdviceBtn" class="primary-btn">🤖 今日の食事をAIに評価してもらう</button>
-    <p class="field-hint" id="dailyAdviceStatus"></p>
-    <div class="advice-box" id="dailyAdviceBox" style="display:none;">
-      <div class="advice-label">📝 評価</div>
-      <p id="dailyAdviceEvaluation"></p>
-      <div class="advice-label">💡 一言アドバイス</div>
-      <p id="dailyAdviceText"></p>
-    </div>
-  </section>
-
+  <div class="page" id="page-meals" data-page="meals">
   <section class="card">
     <h2>➕ 食事を記録</h2>
     <p class="field-hint">1回の「記録を追加」で1品分が記録されます。複数の料理を食べた場合は、記録を追加した後にもう一度入力し、1品ずつ追加してください。</p>
 
-    <details class="manual-inline">
-      <summary>食事記録の方法を見る</summary>
-      <div class="manual-body">
+    <button type="button" class="info-trigger" data-target="guide-meal-method" data-title="食事記録の方法">食事記録の方法を見る</button>
+    <div class="manual-body" id="guide-meal-method" hidden>
         <p>「記録を追加」を押すごとに1品分が食事リストに追加されます。定食のように複数の料理をまとめて食べた場合も、まとめて1件にするのではなく、料理ごとに①〜④のいずれかの方法で1品ずつ記録してください（例: ごはん、味噌汁、焼き魚をそれぞれ記録）。ただし③のまとめてテキスト入力を使えば、複数の料理を一度に記録できます。分けて記録すると、後から食事リストで料理ごとの内容を確認・修正しやすくなります。</p>
 
         <h4>① 写真から記録</h4>
         <p>「📷 写真から記録する」で写真を選択・撮影し、「🤖 AIで解析して自動入力」を押すと、Gemini AIが料理名・カロリー・PFCを推定して自動入力します。事前に上の「🤖 AI写真解析の設定」でAPIキーを保存しておく必要があります。</p>
 
         <h4>② 食品名+分量から計算</h4>
-        <p>food名と分量（g）を入力し「🤖 計算」を押すと、AIがその分量に応じた栄養価を推定して自動入力します。①と同じAPIキーを使います。</p>
+        <p>food名と分量を入力し「🤖 計算」を押すと、AIがその分量に応じた栄養価を推定して自動入力します。①と同じAPIキーを使います。</p>
         <p>「鶏むね肉」のような単一の食材だけでなく、「カレーライス」「親子丼」「サラダチキンサンド」のような複数の材料からなる完成した料理名でも計算できます。</p>
+        <p>分量欄はグラム数（例: 150）だけでなく、「2個」「1本」「3枚」「1人前」のような個数・単位での入力にも対応しています。数字だけ入力した場合はグラム数として扱われます。</p>
         <p><strong>入力例:</strong></p>
         <ul>
           <li>food名「カレーライス」、分量「350」</li>
-          <li>food名「鶏むね肉」、分量「150」</li>
-          <li>food名「親子丼」、分量「500」</li>
+          <li>food名「ゆで卵」、分量「2個」</li>
+          <li>food名「バナナ」、分量「1本」</li>
+          <li>food名「食パン」、分量「2枚」</li>
+          <li>food名「親子丼」、分量「1人前」</li>
         </ul>
 
         <h4>③ まとめてテキストで記録</h4>
@@ -1045,8 +1290,7 @@
         <p>カロリー・food名・PFCの各欄に直接入力します。PFCは任意項目です（空欄でも記録できます）。「詳細な栄養素を追加」を開くと、食物繊維・糖質・塩分も入力できます。</p>
 
         <p>①②③はいずれもAIによる推定値です。内容を確認し、必要に応じて数値を修正してから記録を確定してください。</p>
-      </div>
-    </details>
+    </div>
 
     <div class="favorites-bar" id="favoritesBar" style="display:none;">
       <div class="favorites-label">⭐ お気に入りから記録</div>
@@ -1102,9 +1346,9 @@
         <input type="text" id="mealName" required placeholder="例: 鶏胸肉サラダ">
       </div>
       <div class="full">
-        <label>分量 (g)（食品名とあわせてAI自動計算に使用・任意）</label>
+        <label>分量(g)・個数など（食品名とあわせてAI自動計算に使用・任意）</label>
         <div class="inline-calc">
-          <input type="number" id="mealGrams" min="0" step="1" placeholder="例: 150">
+          <input type="text" id="mealGrams" placeholder="例: 150 / 2個 / 1本 / 1人前">
           <button type="button" id="calcFromNameBtn" class="ghost-btn">🤖 計算</button>
         </div>
         <p class="field-hint" id="calcFromNameStatus"></p>
@@ -1148,23 +1392,70 @@
       <div class="advice-label">🍽️ 次の食事のおすすめ</div>
       <p id="nextMealText"></p>
     </div>
-  </section>
 
-  <section class="card">
-    <h2>🍽️ 記録一覧</h2>
-    <div id="mealList"></div>
+    <button type="button" id="openRecipeBtn" class="recipe-link-btn">🍳 レシピを探す</button>
   </section>
 
   <section class="card">
     <h2>🏃 運動記録</h2>
     <form class="meal-form" id="exerciseForm">
       <div class="full">
+        <label>種類</label>
+        <select id="exerciseCategory">
+          <option value="cardio">有酸素運動</option>
+          <option value="strength">筋力トレーニング</option>
+        </select>
+        <button type="button" class="info-trigger" data-target="guide-exercise-examples" data-title="対応可能な運動の例">対応可能な運動の例を見る</button>
+        <div id="guide-exercise-examples" hidden>
+          <table>
+            <tr><th>種類</th><th>運動例</th></tr>
+            <tr><td>有酸素運動</td><td>ウォーキング、ジョギング、ランニング、サイクリング、水泳、縄跳び、エアロビクス、階段昇降、ハイキング、クロストレーナー、ヨガ、ピラティス、ストレッチ</td></tr>
+            <tr><td>筋力トレーニング</td><td>腕立て伏せ、腹筋、スクワット、ベンチプレス、デッドリフト、懸垂、ダンベルカール、ショルダープレス、ラットプルダウン、レッグプレス、プランク</td></tr>
+          </table>
+        </div>
+        <button type="button" class="info-trigger" data-target="guide-exercise-calories" data-title="消費カロリーの目安">消費カロリーの目安を見る</button>
+        <div id="guide-exercise-calories" hidden>
+          <p class="field-hint">体重60kg・一般的な強度の場合のおおよその目安です。実際の消費量は体重・強度により変動するため、「🤖 推定」でより精度の高い概算も得られます。</p>
+          <table>
+            <tr><th>有酸素運動（30分あたり）</th><th>目安</th></tr>
+            <tr><td>ウォーキング</td><td>約110kcal</td></tr>
+            <tr><td>ジョギング</td><td>約220kcal</td></tr>
+            <tr><td>ランニング</td><td>約260kcal</td></tr>
+            <tr><td>サイクリング</td><td>約190kcal</td></tr>
+            <tr><td>水泳</td><td>約250kcal</td></tr>
+            <tr><td>縄跳び</td><td>約300kcal</td></tr>
+            <tr><td>エアロビクス</td><td>約200kcal</td></tr>
+            <tr><td>階段昇降</td><td>約250kcal</td></tr>
+            <tr><td>ハイキング</td><td>約190kcal</td></tr>
+            <tr><td>クロストレーナー</td><td>約160kcal</td></tr>
+          </table>
+          <table>
+            <tr><th>筋力トレーニング（1セット・10回程度）</th><th>目安</th></tr>
+            <tr><td>腕立て伏せ</td><td>約7kcal</td></tr>
+            <tr><td>腹筋</td><td>約7kcal</td></tr>
+            <tr><td>スクワット</td><td>約8kcal</td></tr>
+            <tr><td>ベンチプレス</td><td>約8kcal</td></tr>
+            <tr><td>デッドリフト</td><td>約10kcal</td></tr>
+            <tr><td>懸垂</td><td>約8kcal</td></tr>
+            <tr><td>ダンベルカール</td><td>約5kcal</td></tr>
+            <tr><td>ショルダープレス</td><td>約6kcal</td></tr>
+            <tr><td>ラットプルダウン</td><td>約7kcal</td></tr>
+            <tr><td>レッグプレス</td><td>約8kcal</td></tr>
+            <tr><td>プランク（30〜60秒）</td><td>約3kcal</td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="full">
         <label>運動内容</label>
         <input type="text" id="exerciseName" required placeholder="例: ランニング、ウォーキング">
       </div>
-      <div>
+      <div id="exerciseMinutesField">
         <label>時間 (分)</label>
         <input type="number" id="exerciseMinutes" min="0" step="1" placeholder="例: 30">
+      </div>
+      <div id="exerciseSetsField" style="display:none;">
+        <label>セット数</label>
+        <input type="number" id="exerciseSets" min="0" step="1" placeholder="例: 3">
       </div>
       <div>
         <label>消費カロリー (kcal)</label>
@@ -1176,6 +1467,17 @@
       <p class="field-hint full" id="exerciseCalcStatus"></p>
       <button type="submit">運動を記録</button>
     </form>
+  </section>
+  </div>
+
+  <div class="page" id="page-history" data-page="history">
+  <section class="card">
+    <h2>🍽️ 記録一覧</h2>
+    <div id="mealList"></div>
+  </section>
+
+  <section class="card">
+    <h2>🏃 運動記録一覧</h2>
     <div id="exerciseList"></div>
   </section>
 
@@ -1183,7 +1485,9 @@
     <h2>📈 カロリー推移（直近14日）</h2>
     <canvas id="calorieChart" width="600" height="160"></canvas>
   </section>
+  </div>
 
+  <div class="page" id="page-weight" data-page="weight">
   <section class="card">
     <h2>⚖️ 体重記録</h2>
     <div class="advice-box" id="goalPredictionBox" style="display:none;">
@@ -1200,9 +1504,34 @@
     <h3 class="weight-list-title">記録一覧</h3>
     <div id="weightList" class="weight-list"></div>
   </section>
+  </div>
 </main>
 
 <footer>ログインしていない場合、データはこのブラウザ内（localStorage）のみに保存されます。ログインするとクラウド（Firestore）に保存され、別の端末・ブラウザからも同じデータにアクセスできます。</footer>
+
+<nav class="bottom-nav" id="bottomNav">
+  <button type="button" class="bottom-nav-btn active" data-page="home"><span class="icon">🏠</span><span>ホーム</span></button>
+  <button type="button" class="bottom-nav-btn" data-page="meals"><span class="icon">🍽️</span><span>記録</span></button>
+  <button type="button" class="bottom-nav-btn" data-page="history"><span class="icon">📋</span><span>履歴</span></button>
+  <button type="button" class="bottom-nav-btn" data-page="weight"><span class="icon">⚖️</span><span>体重</span></button>
+</nav>
+
+<div class="info-modal" id="infoModal">
+  <div class="info-modal-box">
+    <div class="info-modal-header">
+      <h3 id="infoModalTitle"></h3>
+      <button type="button" id="infoModalClose" class="info-modal-close" aria-label="閉じる">✕</button>
+    </div>
+    <div class="info-modal-body" id="infoModalBody"></div>
+  </div>
+</div>
+
+<div class="recipe-modal" id="recipeModal">
+  <div class="recipe-modal-bar">
+    <button type="button" id="closeRecipeBtn" class="ghost-btn">✕ 閉じて食事管理に戻る</button>
+  </div>
+  <iframe id="recipeFrame" class="recipe-modal-frame" src="about:blank" title="ダイエットレシピメーカー"></iframe>
+</div>
 
 <script>
 (function() {
@@ -1270,6 +1599,7 @@
       targetProtein: 0,
       targetFat: 0,
       targetCarbs: 0,
+      aiPersonality: "gentle",
       personal: {
         gender: "male",
         age: "",
@@ -1296,6 +1626,7 @@
       data.targetProtein = parsed.targetProtein != null ? parsed.targetProtein : data.targetProtein;
       data.targetFat = parsed.targetFat != null ? parsed.targetFat : data.targetFat;
       data.targetCarbs = parsed.targetCarbs != null ? parsed.targetCarbs : data.targetCarbs;
+      data.aiPersonality = parsed.aiPersonality || data.aiPersonality;
       data.personal = Object.assign({}, data.personal, parsed.personal || {});
       data.meals = parsed.meals || [];
       data.weights = parsed.weights || [];
@@ -1380,6 +1711,7 @@
   var selectedDate = todayStr();
 
   var el = {
+    bottomNav: document.getElementById("bottomNav"),
     profileBar: document.getElementById("profileBar"),
     profileSelect: document.getElementById("profileSelect"),
     addProfileBtn: document.getElementById("addProfileBtn"),
@@ -1396,7 +1728,6 @@
     authMessage: document.getElementById("authMessage"),
     cloudUserEmail: document.getElementById("cloudUserEmail"),
     syncStatus: document.getElementById("syncStatus"),
-    setupSection: document.getElementById("setupSection"),
     personalForm: document.getElementById("personalForm"),
     pGender: document.getElementById("pGender"),
     pAge: document.getElementById("pAge"),
@@ -1423,6 +1754,15 @@
     saveTarget: document.getElementById("saveTarget"),
     sumPFCTargetLine: document.getElementById("sumPFCTargetLine"),
     sumExtraNutrients: document.getElementById("sumExtraNutrients"),
+    infoModal: document.getElementById("infoModal"),
+    infoModalTitle: document.getElementById("infoModalTitle"),
+    infoModalBody: document.getElementById("infoModalBody"),
+    infoModalClose: document.getElementById("infoModalClose"),
+    openRecipeBtn: document.getElementById("openRecipeBtn"),
+    closeRecipeBtn: document.getElementById("closeRecipeBtn"),
+    recipeModal: document.getElementById("recipeModal"),
+    recipeFrame: document.getElementById("recipeFrame"),
+    aiPersonality: document.getElementById("aiPersonality"),
     dailyAdviceBtn: document.getElementById("dailyAdviceBtn"),
     dailyAdviceStatus: document.getElementById("dailyAdviceStatus"),
     dailyAdviceBox: document.getElementById("dailyAdviceBox"),
@@ -1450,8 +1790,12 @@
     mealSugar: document.getElementById("mealSugar"),
     mealSalt: document.getElementById("mealSalt"),
     exerciseForm: document.getElementById("exerciseForm"),
+    exerciseCategory: document.getElementById("exerciseCategory"),
     exerciseName: document.getElementById("exerciseName"),
+    exerciseMinutesField: document.getElementById("exerciseMinutesField"),
     exerciseMinutes: document.getElementById("exerciseMinutes"),
+    exerciseSetsField: document.getElementById("exerciseSetsField"),
+    exerciseSets: document.getElementById("exerciseSets"),
     exerciseCalories: document.getElementById("exerciseCalories"),
     calcExerciseBtn: document.getElementById("calcExerciseBtn"),
     exerciseCalcStatus: document.getElementById("exerciseCalcStatus"),
@@ -1465,6 +1809,13 @@
     geminiKeyStatus: document.getElementById("geminiKeyStatus"),
     diagnoseGeminiKey: document.getElementById("diagnoseGeminiKey"),
     diagnoseResult: document.getElementById("diagnoseResult"),
+    exportDataBtn: document.getElementById("exportDataBtn"),
+    importDataBtn: document.getElementById("importDataBtn"),
+    importDataInput: document.getElementById("importDataInput"),
+    backupStatus: document.getElementById("backupStatus"),
+    reminderEnabled: document.getElementById("reminderEnabled"),
+    reminderTime: document.getElementById("reminderTime"),
+    reminderStatus: document.getElementById("reminderStatus"),
     mealPhotoInput: document.getElementById("mealPhotoInput"),
     choosePhotoBtn: document.getElementById("choosePhotoBtn"),
     photoPreviewWrap: document.getElementById("photoPreviewWrap"),
@@ -1514,6 +1865,8 @@
     el.targetProtein.value = state.targetProtein || "";
     el.targetFat.value = state.targetFat || "";
     el.targetCarbs.value = state.targetCarbs || "";
+
+    el.aiPersonality.value = state.aiPersonality || "gentle";
   }
 
   function resetCalcPreview() {
@@ -1685,6 +2038,26 @@
     });
   }
 
+  var PAGE_IDS = ["home", "meals", "history", "weight"];
+
+  function switchPage(pageId) {
+    if (PAGE_IDS.indexOf(pageId) === -1) pageId = "home";
+    document.querySelectorAll(".page").forEach(function(p) {
+      p.classList.toggle("active", p.id === "page-" + pageId);
+    });
+    el.bottomNav.querySelectorAll(".bottom-nav-btn").forEach(function(btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-page") === pageId);
+    });
+    try { localStorage.setItem("dietTracker.activePage", pageId); } catch (e) {}
+    window.scrollTo(0, 0);
+  }
+
+  el.bottomNav.querySelectorAll(".bottom-nav-btn").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      switchPage(btn.getAttribute("data-page"));
+    });
+  });
+
   function init() {
     updateCloudUI();
     renderProfileSelect();
@@ -1692,7 +2065,12 @@
     resetCalcPreview();
     el.datePicker.value = selectedDate;
     el.weightDate.value = todayStr();
+    var savedPage = null;
+    try { savedPage = localStorage.getItem("dietTracker.activePage"); } catch (e) {}
+    switchPage(savedPage || "home");
     render();
+    initReminderUI();
+    checkReminder();
   }
 
   function calcBMR(gender, weight, height, age) {
@@ -1733,7 +2111,6 @@
     };
     saveData();
     renderGoalPrediction();
-    repositionSetupSection();
 
     if (!p.age || !p.height || !p.weight) {
       alert("年齢・身長・現在体重を入力してください");
@@ -1747,6 +2124,7 @@
     var pace = parseFloat(p.pace);
     if (p.goal === "lose") dailyDelta = -(pace * 7200 / 7);
     else if (p.goal === "gain") dailyDelta = (pace * 7200 / 7);
+    else if (p.goal === "bodyrecomp") dailyDelta = -200;
 
     var targetCal = Math.round(tdee + dailyDelta);
     var floor = Math.round(bmr * 0.8);
@@ -1923,6 +2301,189 @@
     });
   });
 
+  function setBackupStatus(text, isError) {
+    el.backupStatus.textContent = text || "";
+    el.backupStatus.style.color = isError ? "var(--danger)" : "var(--muted)";
+  }
+
+  el.exportDataBtn.addEventListener("click", function() {
+    var profile = profiles.filter(function(p) { return p.id === activeProfileId; })[0];
+    var payload = {
+      app: "diet-tracker",
+      exportVersion: 1,
+      exportedAt: new Date().toISOString(),
+      profileName: profile ? profile.name : "",
+      state: state
+    };
+    var json = JSON.stringify(payload, null, 2);
+    var blob = new Blob([json], { type: "application/json" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "diet-tracker-backup-" + todayStr() + ".json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    setBackupStatus("✅ バックアップファイルをダウンロードしました");
+  });
+
+  el.importDataBtn.addEventListener("click", function() {
+    el.importDataInput.value = "";
+    el.importDataInput.click();
+  });
+
+  el.importDataInput.addEventListener("change", function() {
+    var file = el.importDataInput.files && el.importDataInput.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      var parsed;
+      try {
+        parsed = JSON.parse(e.target.result);
+      } catch (err) {
+        setBackupStatus("⚠️ ファイルを読み込めませんでした（JSON形式ではありません）", true);
+        return;
+      }
+      var importedState = parsed && parsed.state;
+      if (!importedState || typeof importedState !== "object") {
+        setBackupStatus("⚠️ このアプリのバックアップファイルではないようです", true);
+        return;
+      }
+      var confirmMsg = "現在のプロフィール「" + (profiles.filter(function(p) { return p.id === activeProfileId; })[0] || {}).name +
+        "」のデータを、このファイルの内容で上書きします。よろしいですか？";
+      if (!confirm(confirmMsg)) return;
+
+      state = mergeState(importedState);
+      saveData();
+      fillFormsFromState();
+      resetCalcPreview();
+      render();
+      setBackupStatus("✅ データを復元しました");
+    };
+    reader.onerror = function() {
+      setBackupStatus("⚠️ ファイルを読み込めませんでした", true);
+    };
+    reader.readAsText(file);
+  });
+
+  var REMINDER_ENABLED_KEY = "dietTracker.reminderEnabled";
+  var REMINDER_TIME_KEY = "dietTracker.reminderTime";
+  var REMINDER_SHOWN_KEY = "dietTracker.reminderShownDate";
+
+  function getReminderEnabled() {
+    try { return localStorage.getItem(REMINDER_ENABLED_KEY) === "1"; } catch (e) { return false; }
+  }
+  function setReminderEnabledPref(v) {
+    try { localStorage.setItem(REMINDER_ENABLED_KEY, v ? "1" : "0"); } catch (e) {}
+  }
+  function getReminderTime() {
+    try { return localStorage.getItem(REMINDER_TIME_KEY) || "20:00"; } catch (e) { return "20:00"; }
+  }
+  function setReminderTimePref(v) {
+    try { localStorage.setItem(REMINDER_TIME_KEY, v); } catch (e) {}
+  }
+
+  function setReminderStatus(text, isError) {
+    el.reminderStatus.textContent = text || "";
+    el.reminderStatus.style.color = isError ? "var(--danger)" : "var(--muted)";
+  }
+
+  function updateReminderStatusText() {
+    if (!("Notification" in window)) return;
+    if (Notification.permission === "denied") {
+      setReminderStatus("通知がブロックされています。端末・ブラウザの設定から許可してください", true);
+    } else if (getReminderEnabled() && Notification.permission === "granted") {
+      setReminderStatus("✅ " + getReminderTime() + "までに記録がなければ通知します");
+    } else {
+      setReminderStatus("");
+    }
+  }
+
+  function initReminderUI() {
+    if (!("Notification" in window)) {
+      el.reminderEnabled.disabled = true;
+      el.reminderTime.disabled = true;
+      setReminderStatus("この端末・ブラウザは通知に対応していません", true);
+      return;
+    }
+    el.reminderTime.value = getReminderTime();
+    el.reminderEnabled.checked = getReminderEnabled() && Notification.permission === "granted";
+    updateReminderStatusText();
+  }
+
+  el.reminderEnabled.addEventListener("change", function() {
+    if (!el.reminderEnabled.checked) {
+      setReminderEnabledPref(false);
+      updateReminderStatusText();
+      return;
+    }
+    if (Notification.permission === "granted") {
+      setReminderEnabledPref(true);
+      updateReminderStatusText();
+    } else if (Notification.permission === "denied") {
+      el.reminderEnabled.checked = false;
+      setReminderStatus("通知がブロックされています。端末・ブラウザの設定から許可してください", true);
+    } else {
+      Notification.requestPermission().then(function(perm) {
+        if (perm === "granted") {
+          setReminderEnabledPref(true);
+          el.reminderEnabled.checked = true;
+        } else {
+          setReminderEnabledPref(false);
+          el.reminderEnabled.checked = false;
+        }
+        updateReminderStatusText();
+      });
+    }
+  });
+
+  el.reminderTime.addEventListener("change", function() {
+    setReminderTimePref(el.reminderTime.value || "20:00");
+    updateReminderStatusText();
+  });
+
+  function checkReminder() {
+    if (!("Notification" in window)) return;
+    if (!getReminderEnabled() || Notification.permission !== "granted") return;
+
+    var todayKey = todayStr();
+    var shownDate = null;
+    try { shownDate = localStorage.getItem(REMINDER_SHOWN_KEY); } catch (e) {}
+    if (shownDate === todayKey) return;
+
+    var parts = getReminderTime().split(":");
+    var targetHour = parseInt(parts[0], 10);
+    var targetMinute = parseInt(parts[1], 10);
+    if (isNaN(targetHour) || isNaN(targetMinute)) return;
+
+    var now = new Date();
+    var nowMinutesOfDay = now.getHours() * 60 + now.getMinutes();
+    if (nowMinutesOfDay < targetHour * 60 + targetMinute) return;
+
+    var todaysMeals = state.meals.filter(function(m) { return m.date === todayKey; });
+    if (todaysMeals.length > 0) return;
+
+    try { localStorage.setItem(REMINDER_SHOWN_KEY, todayKey); } catch (e) {}
+
+    var title = "🥗 ダイエット食事管理";
+    var body = "今日はまだ食事が記録されていません。記録をお忘れなく！";
+    if (navigator.serviceWorker) {
+      navigator.serviceWorker.ready.then(function(reg) {
+        reg.showNotification(title, { body: body, icon: "icons/icon-192.png", badge: "icons/icon-192.png" });
+      }).catch(function() {
+        try { new Notification(title, { body: body, icon: "icons/icon-192.png" }); } catch (e) {}
+      });
+    } else {
+      try { new Notification(title, { body: body, icon: "icons/icon-192.png" }); } catch (e) {}
+    }
+  }
+
+  setInterval(checkReminder, 60000);
+  document.addEventListener("visibilitychange", function() {
+    if (!document.hidden) checkReminder();
+  });
+
   function resetPhotoState() {
     currentPhotoBase64 = null;
     currentPhotoMime = null;
@@ -1931,6 +2492,45 @@
     el.choosePhotoBtn.style.display = "block";
     setAnalyzeStatus("");
   }
+
+  function openInfoModal(targetId, title) {
+    var source = document.getElementById(targetId);
+    if (!source) return;
+    el.infoModalTitle.textContent = title || "";
+    el.infoModalBody.innerHTML = source.innerHTML;
+    el.infoModal.classList.add("open");
+  }
+
+  function closeInfoModal() {
+    el.infoModal.classList.remove("open");
+    el.infoModalBody.innerHTML = "";
+  }
+
+  document.querySelectorAll(".info-trigger").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      openInfoModal(btn.getAttribute("data-target"), btn.getAttribute("data-title"));
+    });
+  });
+
+  el.infoModalClose.addEventListener("click", closeInfoModal);
+
+  el.infoModal.addEventListener("click", function(e) {
+    if (e.target === el.infoModal) closeInfoModal();
+  });
+
+  document.addEventListener("keydown", function(e) {
+    if (e.key === "Escape" && el.infoModal.classList.contains("open")) closeInfoModal();
+  });
+
+  el.openRecipeBtn.addEventListener("click", function() {
+    el.recipeFrame.src = "recipe/";
+    el.recipeModal.classList.add("open");
+  });
+
+  el.closeRecipeBtn.addEventListener("click", function() {
+    el.recipeModal.classList.remove("open");
+    el.recipeFrame.src = "about:blank";
+  });
 
   el.choosePhotoBtn.addEventListener("click", function() {
     el.mealPhotoInput.click();
@@ -2143,10 +2743,15 @@
     return callGeminiJSON(apiKey, parts, NUTRITION_SCHEMA_WITH_NAME);
   }
 
-  function callGeminiTextEstimate(apiKey, name, grams) {
-    var prompt = "以下の食品の栄養価を推定してください。食品名: " + name + "。分量: " + grams + "g。" +
+  function callGeminiTextEstimate(apiKey, name, quantity) {
+    var isPlainNumber = /^[0-9]+(\.[0-9]+)?$/.test(quantity.trim());
+    var quantityText = isPlainNumber ? quantity.trim() + "g" : quantity.trim();
+    var prompt = "以下の食品の栄養価を推定してください。食品名: " + name + "。分量: " + quantityText + "。" +
       "食品名は「鶏むね肉」のような単一の食材の場合も、「カレーライス」「親子丼」のような" +
-      "複数の材料からなる完成した料理の場合もあります。いずれの場合も、指定された分量" +
+      "複数の材料からなる完成した料理の場合もあります。分量はグラム数（例: 150g）の場合もあれば、" +
+      "「2個」「1本」「3枚」「1人前」のような個数・単位での指定の場合もあります。" +
+      "個数・単位で指定されている場合は、その食品の一般的な1個あたり・1本あたりなどのサイズを" +
+      "仮定して、指定された個数分の合計量に換算してください。いずれの場合も、指定された分量全体" +
       "（完成した料理の場合は料理全体の総重量）に相当するカロリー(kcal)、たんぱく質(g)、" +
       "脂質(g)、炭水化物(g)、食物繊維(g)、糖質(g)、塩分相当量(g)を、一般的な栄養データに基づいて推定してください。";
     return callGeminiJSON(apiKey, [{ text: prompt }], NUTRITION_SCHEMA);
@@ -2188,9 +2793,13 @@
     required: ["calories"]
   };
 
-  function callGeminiExerciseEstimate(apiKey, name, minutes) {
+  function callGeminiExerciseEstimate(apiKey, category, name, value) {
     var weight = parseFloat(state.personal.weight);
-    var prompt = "以下の運動による消費カロリーを推定してください。運動内容: " + name + "。時間: " + minutes + "分。" +
+    var activityText = category === "strength"
+      ? "運動内容: " + name + "（筋力トレーニング）。セット数: " + value + "セット。" +
+        "時間の指定はありませんが、1セットあたりの実施時間とセット間の休憩を一般的な目安で仮定してください。"
+      : "運動内容: " + name + "（有酸素運動）。時間: " + value + "分。";
+    var prompt = "以下の運動による消費カロリーを推定してください。" + activityText +
       (weight ? "体重: " + weight + "kg。" : "") +
       "一般的な運動強度を仮定し、妥当な範囲でよいので消費カロリー(kcal)を概算で返してください。";
     return callGeminiJSON(apiKey, [{ text: prompt }], EXERCISE_SCHEMA);
@@ -2205,10 +2814,20 @@
     required: ["evaluation", "advice"]
   };
 
-  function callGeminiDailyAdvice(apiKey, summaryText) {
-    var prompt = "あなたは優しく前向きな栄養士です。以下はある人の1日の食事記録です。" +
+  var AI_PERSONALITY_PROMPTS = {
+    gentle: "あなたは優しく前向きな栄養士です。" +
+      "咎めるような言い方は避け、良かった点があれば褒めつつ、改善点があれば優しく伝えてください。",
+    normal: "あなたは冷静でフラットな栄養士です。" +
+      "褒めすぎず咎めすぎず、良かった点・改善点を淡々と客観的な事実として伝えてください。",
+    strict: "あなたは非常に厳しいパーソナルトレーナー兼栄養士です。" +
+      "甘やかさず、目標とのズレや改善すべき点をはっきりと指摘してください。" +
+      "ただし人格否定や暴言は避け、あくまで食事内容に対する厳しい指摘にとどめてください。"
+  };
+
+  function callGeminiDailyAdvice(apiKey, summaryText, personality) {
+    var personaPrompt = AI_PERSONALITY_PROMPTS[personality] || AI_PERSONALITY_PROMPTS.gentle;
+    var prompt = personaPrompt + " 以下はある人の1日の食事記録です。" +
       "目標と実績を踏まえて、今日の食事内容を2〜3文程度で評価してください。" +
-      "咎めるような言い方は避け、良かった点があれば褒めつつ、改善点があれば優しく伝えてください。" +
       "また、明日以降に活かせる具体的な一言アドバイスも別途考えてください。\n\n" + summaryText;
     return callGeminiJSON(apiKey, [{ text: prompt }], DAILY_ADVICE_SCHEMA);
   }
@@ -2272,7 +2891,7 @@
     el.dailyAdviceStatus.textContent = "🔄 評価中...";
     el.dailyAdviceStatus.style.color = "var(--muted)";
 
-    callGeminiDailyAdvice(apiKey, buildDailySummaryText()).then(function(result) {
+    callGeminiDailyAdvice(apiKey, buildDailySummaryText(), el.aiPersonality.value).then(function(result) {
       el.dailyAdviceEvaluation.textContent = result.evaluation || "";
       el.dailyAdviceText.textContent = result.advice || "";
       el.dailyAdviceBox.style.display = "block";
@@ -2283,6 +2902,12 @@
     }).finally(function() {
       el.dailyAdviceBtn.disabled = false;
     });
+  });
+
+  el.aiPersonality.addEventListener("change", function() {
+    state.aiPersonality = el.aiPersonality.value;
+    saveData();
+    resetDailyAdvice();
   });
 
   var NEXT_MEAL_SCHEMA = {
@@ -2398,7 +3023,7 @@
   el.calcFromNameBtn.addEventListener("click", function() {
     var apiKey = getGeminiKey();
     var name = el.mealName.value.trim();
-    var grams = parseFloat(el.mealGrams.value);
+    var quantity = el.mealGrams.value.trim();
 
     if (!apiKey) {
       setCalcFromNameStatus("先に上の「AI写真解析の設定」でGemini APIキーを保存してください", true);
@@ -2408,15 +3033,15 @@
       setCalcFromNameStatus("food名を入力してください", true);
       return;
     }
-    if (!grams || grams <= 0) {
-      setCalcFromNameStatus("分量(g)を入力してください", true);
+    if (!quantity) {
+      setCalcFromNameStatus("分量(g)または個数を入力してください（例: 150 / 2個 / 1本）", true);
       return;
     }
 
     el.calcFromNameBtn.disabled = true;
     setCalcFromNameStatus("🔄 計算中...");
 
-    callGeminiTextEstimate(apiKey, name, grams).then(function(result) {
+    callGeminiTextEstimate(apiKey, name, quantity).then(function(result) {
       if (result.calories != null && !isNaN(result.calories)) el.mealCalories.value = Math.round(result.calories);
       if (result.protein != null && !isNaN(result.protein)) el.mealProtein.value = round1(result.protein);
       if (result.fat != null && !isNaN(result.fat)) el.mealFat.value = round1(result.fat);
@@ -2662,10 +3287,21 @@
     el.exerciseCalcStatus.style.color = isError ? "var(--danger)" : "var(--muted)";
   }
 
+  function updateExerciseFieldVisibility() {
+    var isStrength = el.exerciseCategory.value === "strength";
+    el.exerciseMinutesField.style.display = isStrength ? "none" : "block";
+    el.exerciseSetsField.style.display = isStrength ? "block" : "none";
+  }
+
+  el.exerciseCategory.addEventListener("change", updateExerciseFieldVisibility);
+  updateExerciseFieldVisibility();
+
   el.calcExerciseBtn.addEventListener("click", function() {
     var apiKey = getGeminiKey();
     var name = el.exerciseName.value.trim();
-    var minutes = parseFloat(el.exerciseMinutes.value);
+    var category = el.exerciseCategory.value;
+    var isStrength = category === "strength";
+    var value = isStrength ? parseFloat(el.exerciseSets.value) : parseFloat(el.exerciseMinutes.value);
 
     if (!apiKey) {
       setExerciseCalcStatus("先に上の「AI写真解析の設定」でGemini APIキーを保存してください", true);
@@ -2675,15 +3311,15 @@
       setExerciseCalcStatus("運動内容を入力してください", true);
       return;
     }
-    if (!minutes || minutes <= 0) {
-      setExerciseCalcStatus("時間(分)を入力してください", true);
+    if (!value || value <= 0) {
+      setExerciseCalcStatus(isStrength ? "セット数を入力してください" : "時間(分)を入力してください", true);
       return;
     }
 
     el.calcExerciseBtn.disabled = true;
     setExerciseCalcStatus("🔄 推定中...");
 
-    callGeminiExerciseEstimate(apiKey, name, minutes).then(function(result) {
+    callGeminiExerciseEstimate(apiKey, category, name, value).then(function(result) {
       if (result.calories != null && !isNaN(result.calories)) el.exerciseCalories.value = Math.round(result.calories);
       setExerciseCalcStatus("✅ 推定結果を入力しました。内容を確認して「運動を記録」を押してください");
     }).catch(function(err) {
@@ -2697,16 +3333,20 @@
     e.preventDefault();
     var name = el.exerciseName.value.trim();
     if (!name) return;
+    var category = el.exerciseCategory.value;
     var exercise = {
       id: Date.now() + "-" + Math.random().toString(36).slice(2, 8),
       date: selectedDate,
       name: name,
-      minutes: parseFloat(el.exerciseMinutes.value) || 0,
+      category: category,
+      minutes: category === "strength" ? 0 : (parseFloat(el.exerciseMinutes.value) || 0),
+      sets: category === "strength" ? (parseFloat(el.exerciseSets.value) || 0) : 0,
       calories: parseFloat(el.exerciseCalories.value) || 0
     };
     state.exercises.push(exercise);
     saveData();
     el.exerciseForm.reset();
+    updateExerciseFieldVisibility();
     setExerciseCalcStatus("");
     resetDailyAdvice();
     resetNextMealSuggestion();
@@ -2728,9 +3368,12 @@
       return;
     }
     var html = exercises.map(function(ex) {
+      var detail = ex.category === "strength"
+        ? (ex.sets ? ex.sets + "セット" : "")
+        : (ex.minutes ? ex.minutes + "分" : "");
       return '<div class="meal-item">' +
         '<div class="info"><div class="name">' + escapeHtml(ex.name) + '</div>' +
-        (ex.minutes ? '<div class="macro">' + ex.minutes + '分</div>' : '') +
+        (detail ? '<div class="macro">' + detail + '</div>' : '') +
         '</div>' +
         '<div class="kcal">-' + ex.calories + ' kcal</div>' +
         '<button class="del" data-id="' + ex.id + '" title="削除">✕</button>' +
@@ -2768,24 +3411,6 @@
     renderWeightList();
     renderFavorites();
     renderGoalPrediction();
-    repositionSetupSection();
-  }
-
-  function isPersonalSetupComplete() {
-    var p = state.personal;
-    return !!(p && p.age && p.height && p.weight);
-  }
-
-  function repositionSetupSection() {
-    var mainEl = el.setupSection && el.setupSection.parentNode;
-    if (!el.setupSection || !mainEl) return;
-    if (isPersonalSetupComplete()) {
-      if (mainEl.lastElementChild !== el.setupSection) {
-        mainEl.appendChild(el.setupSection);
-      }
-    } else if (mainEl.children[1] !== el.setupSection) {
-      mainEl.insertBefore(el.setupSection, mainEl.children[1] || null);
-    }
   }
 
   function mealsForDate(dateStr) {
