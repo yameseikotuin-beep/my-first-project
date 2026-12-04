@@ -171,6 +171,7 @@
   .badge.caution{background:var(--caution-bg);color:var(--caution);}
   .badge.bad{background:var(--bad-bg);color:var(--bad);}
   .metric .desc{font-size:.88rem;margin:6px 0 0;}
+  .metric .note{font-size:.78rem;color:var(--muted);margin:4px 0 0;}
   .metric .diff{font-size:.8rem;color:var(--muted);margin-top:4px;}
   .metric .diff .better{color:var(--good);font-weight:bold;}
   .metric .diff .worse{color:var(--bad);font-weight:bold;}
@@ -363,7 +364,7 @@ const MAX_IMAGE_SIDE = 1280;
 
 // MediaPipe Pose のランドマーク番号（左右は写っている本人から見た左右）
 const LM = {
-  NOSE: 0, L_EAR: 7, R_EAR: 8,
+  NOSE: 0, L_EYE_OUTER: 3, R_EYE_OUTER: 6, L_EAR: 7, R_EAR: 8,
   L_SHOULDER: 11, R_SHOULDER: 12,
   L_HIP: 23, R_HIP: 24,
   L_KNEE: 25, R_KNEE: 26,
@@ -382,10 +383,12 @@ const SKELETON = [
 const STATUS_LABEL = { good: '良好', caution: '注意', bad: '要改善' };
 const STATUS_COLOR = { good: '#16a34a', caution: '#ca8a04', bad: '#dc2626' };
 
-// 判定基準：value（絶対値）が good 以下なら良好、bad 以上なら要改善
+// 判定基準：value（絶対値）が good 以下なら良好、bad 以上なら要改善。
+// 実際の立位写真（普段の姿勢・わざと崩した姿勢）で、検出の誤差を見込んで調整した値。
+// note は、服装などで誤差が出やすい項目に添える注意書き
 const METRIC_DEFS = {
   headTilt: {
-    name: '頭の傾き', view: 'front', unit: '°', good: 2, bad: 5,
+    name: '頭の傾き', view: 'front', unit: '°', good: 3, bad: 6,
     advice: '<b>首の横ストレッチ</b>：高い側と反対の手で頭を持ち、ゆっくり横に倒して20秒キープ。スマホや頬杖の癖も見直しましょう。',
   },
   shoulderTilt: {
@@ -393,23 +396,26 @@ const METRIC_DEFS = {
     advice: '<b>肩すくめ運動</b>：両肩を耳に近づけて5秒、ストンと脱力×10回。カバンをいつも同じ側で持っていないか確認しましょう。',
   },
   pelvisTilt: {
-    name: '骨盤の高さの差', view: 'front', unit: '°', good: 2, bad: 4,
+    name: '骨盤の高さの差', view: 'front', unit: '°', good: 4, bad: 7,
+    note: '骨盤の位置は服の上から推定するため、誤差が出やすい項目です。',
     advice: '<b>お尻・腰の横ストレッチ</b>：仰向けで片膝を反対側に倒して腰をひねり20秒×左右。脚を組む・片足重心の癖に注意しましょう。',
   },
   kneeAlign: {
-    name: '膝のライン（O脚・X脚）', view: 'front', unit: '°', good: 4, bad: 8,
+    name: '膝のライン（O脚・X脚）', view: 'front', unit: '°', good: 8, bad: 12,
+    note: 'ゆったりしたズボンやスカートでは誤差が出やすい項目です。脚の形がわかる服装で撮影してください。',
     advice: '<b>内もも・お尻の筋トレ</b>：O脚傾向はクッションを膝で挟むスクワット、X脚傾向は横向きで脚を開くクラムシェル運動を10回×2セット。',
   },
   forwardHead: {
-    name: '頭の前方突出（ストレートネック）', view: 'side', unit: '°', good: 10, bad: 20,
+    name: '頭の前方突出（ストレートネック）', view: 'side', unit: '°', good: 15, bad: 20,
     advice: '<b>あご引き運動</b>：壁に背中をつけ、あごを水平に引いて後頭部を壁に近づけ5秒×10回。画面を目の高さに上げましょう。',
   },
   trunkLean: {
-    name: '上半身の傾き（猫背・反り腰）', view: 'side', unit: '°', good: 5, bad: 12,
+    name: '上半身の傾き（猫背・反り腰）', view: 'side', unit: '°', good: 6, bad: 12,
     advice: '<b>胸を開くストレッチ</b>：ドア枠に両腕をかけて胸を前に出し20秒。反り腰傾向の場合は、膝立ちで股関節前側を伸ばすストレッチも効果的です。',
   },
   kneeSide: {
-    name: '膝の伸び具合', view: 'side', unit: '°', good: 5, bad: 10,
+    name: '膝の伸び具合', view: 'side', unit: '°', good: 8, bad: 14,
+    note: 'ゆったりしたズボンでは誤差が出やすい項目です。',
     advice: '<b>膝の軽いゆるめ</b>：反張膝（膝が後ろに反る）傾向は、立つときに膝を少しだけゆるめる意識を。膝が曲がる傾向は、太もも裏のストレッチを行いましょう。',
   },
 };
@@ -583,13 +589,18 @@ function analyzeFront(lm) {
   // 本人の右側（R）が下がっているか。画像の y は下向きが正。
   const lowerSide = (r, l) => (r.y > l.y ? '右' : '左');
 
-  const eL = lm[LM.L_EAR], eR = lm[LM.R_EAR];
-  if (avgVis(lm, [LM.L_EAR, LM.R_EAR]) > 0.4) {
-    const v = tiltFromHorizontal(eL, eR);
+  // 頭の傾き：左右の点の間隔が短く誤差が出やすいため、耳と目尻の2組の傾きを平均する。
+  // 符号は本人の右側が下がっているときに正。
+  const signedTilt = (r, l) => deg(Math.atan2(r.y - l.y, Math.abs(l.x - r.x)));
+  const headPairs = [[LM.R_EAR, LM.L_EAR], [LM.R_EYE_OUTER, LM.L_EYE_OUTER]]
+    .filter(([r, l]) => lm[r].v > 0.5 && lm[l].v > 0.5);
+  if (headPairs.length) {
+    const v = headPairs.reduce((sum, [r, l]) => sum + signedTilt(lm[r], lm[l]), 0) / headPairs.length;
     const m = makeMetric('headTilt', v);
-    m.detail = m.status === 'good' ? '頭はほぼまっすぐです。' : `頭が${lowerSide(eR, eL)}に傾いています。`;
+    m.detail = m.status === 'good' ? '頭はほぼまっすぐです。' : `頭が${v > 0 ? '右' : '左'}に傾いています。`;
     metrics.headTilt = m;
-    overlay.lines.push({ a: eR, b: eL, status: m.status, horizontal: true });
+    const [r, l] = headPairs[0];
+    overlay.lines.push({ a: lm[r], b: lm[l], status: m.status, horizontal: true });
   }
 
   {
@@ -780,7 +791,11 @@ function currentMetrics() {
 function totalScore(metrics) {
   const list = Object.values(metrics);
   if (!list.length) return null;
-  return Math.round(list.reduce((s, m) => s + m.score, 0) / list.length);
+  // 平均だけだと、1項目が大きく崩れていても高得点になるため、
+  // 要改善があれば75点、注意があれば89点を上限にする
+  const avg = list.reduce((s, m) => s + m.score, 0) / list.length;
+  const cap = list.some((m) => m.status === 'bad') ? 75 : list.some((m) => m.status === 'caution') ? 89 : 100;
+  return Math.round(Math.min(avg, cap));
 }
 
 function renderResults() {
@@ -829,6 +844,7 @@ function renderResults() {
       <span class="badge ${m.status}">${STATUS_LABEL[m.status]}</span>
       <span class="muted">（目安：${def.good}${def.unit}以下で良好）</span>
       <p class="desc">${escapeHtml(m.detail || '')}</p>
+      ${def.note ? `<p class="note">${def.note}</p>` : ''}
       ${diff}
       ${m.status !== 'good' ? `<div class="advice">${def.advice}</div>` : ''}
     </div>`;
