@@ -384,7 +384,7 @@ const STATUS_LABEL = { good: '良好', caution: '注意', bad: '要改善' };
 const STATUS_COLOR = { good: '#16a34a', caution: '#ca8a04', bad: '#dc2626' };
 
 // 判定基準：value（絶対値）が good 以下なら良好、bad 以上なら要改善。
-// 実際の立位写真（普段の姿勢・わざと崩した姿勢）で、検出の誤差を見込んで調整した値。
+// 実際の立位写真（普段の姿勢・正した姿勢・わざと崩した姿勢）で、検出の誤差を見込んで調整した値。
 // note は、服装などで誤差が出やすい項目に添える注意書き
 const METRIC_DEFS = {
   headTilt: {
