@@ -133,7 +133,7 @@ npm run dev
 
 ## AI肌分析・美容管理アプリ（開発中）
 
-`skin-app/` フォルダの Next.js ＋ Supabase のアプリです。現在は第2段階（認証・権限・顧客台帳・撮影）まで実装済みです。詳しくは [skin-app/README.md](skin-app/README.md) を参照してください。
+`skin-app/` フォルダの Next.js ＋ Supabase のアプリです。機能の実装・点検・自動テストは完了し、残りは実機での確認と、同意文などの雛形の確定です。公開の手順は [skin-app/docs/deploy.md](skin-app/docs/deploy.md) を参照してください。詳しくは [skin-app/README.md](skin-app/README.md) を参照してください。
 
 ## 整骨院・整体院向け WEB 予約システム
 
