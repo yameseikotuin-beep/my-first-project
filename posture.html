@@ -319,6 +319,7 @@
     <p class="muted" id="save-msg"></p>
     <div class="btn-row" style="margin-top:12px;">
       <button type="button" class="secondary" id="export-btn">結果を画像で保存</button>
+      <button type="button" class="secondary" id="export-photo-btn">写真のみで保存（お客様用）</button>
     </div>
     <p class="muted" id="export-msg"></p>
   </section>
@@ -344,6 +345,7 @@
       <div class="btn-row">
         <button type="button" id="ba-make">ビフォーアフター画像を作成</button>
         <button type="button" class="secondary hidden" id="ba-save">画像を保存</button>
+        <button type="button" class="secondary hidden" id="ba-save-photo">写真のみで保存（お客様用）</button>
       </div>
       <p class="muted" id="ba-msg"></p>
       <img id="ba-preview" class="ba-preview hidden" alt="ビフォーアフター画像">
@@ -1110,7 +1112,8 @@ $('clear-history').addEventListener('click', () => {
 
 // ---------- 結果画像の保存 ----------
 // 写真（線つき）・点数・各項目を1枚の画像にまとめる
-function buildReportImage() {
+// photosOnly：お客様に渡す用。点数・数値を入れず、線つきの写真だけにする
+function buildReportImage(photosOnly = false) {
   const metrics = currentMetrics();
   const keys = Object.keys(METRIC_DEFS).filter((k) => metrics[k]);
   const score = totalScore(metrics);
@@ -1136,7 +1139,7 @@ function buildReportImage() {
   const detailFont = `26px ${FONT}`;
   const rows = keys.map((k) => ({ k, m: metrics[k], def: METRIC_DEFS[k], lines: wrap(metrics[k].detail || '', detailFont, W - PAD * 2 - 24) }));
   const rowsH = rows.reduce((s, r) => s + 64 + r.lines.length * 36 + 20, 0);
-  const H = PAD + 150 + (views.length ? photoH + 40 : 0) + 60 + rowsH + 90;
+  const H = photosOnly ? PAD + 150 + photoH + PAD : PAD + 150 + (views.length ? photoH + 40 : 0) + 60 + rowsH + 90;
 
   const c = document.createElement('canvas');
   c.width = W; c.height = Math.ceil(H);
@@ -1149,21 +1152,23 @@ function buildReportImage() {
   const sColor = score >= 80 ? STATUS_COLOR.good : score >= 60 ? STATUS_COLOR.caution : STATUS_COLOR.bad;
   ctx.fillStyle = '#0f172a';
   ctx.font = `bold 46px ${FONT}`;
-  ctx.fillText('姿勢分析レポート', PAD, PAD + 46);
+  ctx.fillText(photosOnly ? '姿勢チェック' : '姿勢分析レポート', PAD, PAD + 46);
   ctx.fillStyle = '#64748b';
   ctx.font = `28px ${FONT}`;
   const now = new Date();
   ctx.fillText(`${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`, PAD, PAD + 96);
   const memo = $('memo').value.trim();
   if (memo) ctx.fillText(memo.slice(0, 30), PAD, PAD + 136);
-  ctx.textAlign = 'right';
-  ctx.fillStyle = sColor;
-  ctx.font = `bold 96px ${FONT}`;
-  ctx.fillText(String(score), W - PAD - 90, PAD + 100);
-  ctx.fillStyle = '#64748b';
-  ctx.font = `30px ${FONT}`;
-  ctx.fillText('/100点', W - PAD, PAD + 100);
-  ctx.textAlign = 'left';
+  if (!photosOnly) {
+    ctx.textAlign = 'right';
+    ctx.fillStyle = sColor;
+    ctx.font = `bold 96px ${FONT}`;
+    ctx.fillText(String(score), W - PAD - 90, PAD + 100);
+    ctx.fillStyle = '#64748b';
+    ctx.font = `30px ${FONT}`;
+    ctx.fillText('/100点', W - PAD, PAD + 100);
+    ctx.textAlign = 'left';
+  }
   let y = PAD + 150;
 
   // 写真
@@ -1173,6 +1178,7 @@ function buildReportImage() {
     const x = PAD + i * (photoW + gap) + (photoW - w) / 2;
     ctx.drawImage(v.src, v.sx, v.sy, v.width, v.height, x, y, w, h);
   });
+  if (photosOnly) return c;
   if (views.length) y += photoH + 40;
 
   // 線の色の説明
@@ -1245,6 +1251,7 @@ async function saveImage(canvas, prefix, msg) {
 }
 
 $('export-btn').addEventListener('click', () => saveImage(buildReportImage(), 'posture', $('export-msg')));
+$('export-photo-btn').addEventListener('click', () => saveImage(buildReportImage(true), 'posture-photo', $('export-msg')));
 
 // ---------- ビフォーアフター ----------
 const REPORT_FONT = '"Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif';
@@ -1266,7 +1273,7 @@ function renderBeforeAfter() {
 
 const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 
-async function buildBeforeAfter(before, after) {
+async function buildBeforeAfter(before, after, photosOnly = false) {
   const W = 1080, PAD = 40, GAP = 20, F = REPORT_FONT;
   const colW = (W - PAD * 2 - GAP) / 2;
   const views = ['front', 'side'].filter((v) => before.photos?.[v] && after.photos?.[v]);
@@ -1274,7 +1281,8 @@ async function buildBeforeAfter(before, after) {
   for (const v of views) imgs[v] = [await loadImg(before.photos[v]), await loadImg(after.photos[v])];
   const rowH = (v) => Math.min(760, Math.max(...imgs[v].map((i) => colW * i.height / i.width)));
   const keys = Object.keys(METRIC_DEFS).filter((k) => before.metrics?.[k] && after.metrics?.[k]);
-  const H = PAD + 80 + 160 + views.reduce((s, v) => s + rowH(v) + 60, 0) + 64 + keys.length * 58 + 140;
+  const headH = photosOnly ? 110 : 160;
+  const H = PAD + 80 + headH + views.reduce((s, v) => s + rowH(v) + 60, 0) + (photosOnly ? PAD - 16 : 64 + keys.length * 58 + 140);
 
   const c = document.createElement('canvas');
   c.width = W; c.height = Math.ceil(H);
@@ -1297,14 +1305,18 @@ async function buildBeforeAfter(before, after) {
     ctx.font = `26px ${F}`;
     while (ctx.measureText(head).width > colW - 10 && head.length > 2) head = head.slice(0, -2) + '…';
     text(head, cx, y + 88, `26px ${F}`, '#475569', 'center');
-    text(`${h.score}`, cx - 8, y + 140, `bold 56px ${F}`, scoreColor(h.score), 'right');
-    text('点', cx, y + 140, `26px ${F}`, '#64748b', 'left');
+    if (!photosOnly) {
+      text(`${h.score}`, cx - 8, y + 140, `bold 56px ${F}`, scoreColor(h.score), 'right');
+      text('点', cx, y + 140, `26px ${F}`, '#64748b', 'left');
+    }
   });
-  // 点数の変化
-  const d = after.score - before.score;
-  text(d === 0 ? '±0' : `${d > 0 ? '+' : ''}${d}`, W / 2, y + 130, `bold 34px ${F}`, d > 0 ? STATUS_COLOR.good : d < 0 ? STATUS_COLOR.bad : '#64748b', 'center');
-  text('→', W / 2, y + 92, `bold 34px ${F}`, '#94a3b8', 'center');
-  y += 160;
+  if (!photosOnly) {
+    // 点数の変化
+    const d = after.score - before.score;
+    text(d === 0 ? '±0' : `${d > 0 ? '+' : ''}${d}`, W / 2, y + 130, `bold 34px ${F}`, d > 0 ? STATUS_COLOR.good : d < 0 ? STATUS_COLOR.bad : '#64748b', 'center');
+    text('→', W / 2, y + 92, `bold 34px ${F}`, '#94a3b8', 'center');
+  }
+  y += headH;
 
   // 写真
   for (const v of views) {
@@ -1321,6 +1333,7 @@ async function buildBeforeAfter(before, after) {
     });
     y += h + 16;
   }
+  if (photosOnly) return c;
 
   // 項目ごとの比較
   y += 20;
@@ -1370,6 +1383,7 @@ $('ba-make').addEventListener('click', async () => {
   $('ba-preview').src = baCanvas.toDataURL('image/jpeg', 0.85);
   $('ba-preview').classList.remove('hidden');
   $('ba-save').classList.remove('hidden');
+  $('ba-save-photo').classList.remove('hidden');
   msg.textContent = '';
 });
 
@@ -1379,11 +1393,19 @@ for (const id of ['ba-before', 'ba-after']) {
     baCanvas = null;
     $('ba-preview').classList.add('hidden');
     $('ba-save').classList.add('hidden');
+    $('ba-save-photo').classList.add('hidden');
     $('ba-msg').textContent = '';
   });
 }
 
 $('ba-save').addEventListener('click', () => { if (baCanvas) saveImage(baCanvas, 'posture-before-after', $('ba-msg')); });
+$('ba-save-photo').addEventListener('click', async () => {
+  const list = loadHistory();
+  const before = list.find((h) => h.id === $('ba-before').value);
+  const after = list.find((h) => h.id === $('ba-after').value);
+  if (!before || !after || before.id === after.id) return;
+  saveImage(await buildBeforeAfter(before, after, true), 'posture-before-after-photo', $('ba-msg'));
+});
 
 // ---------- 写真の選択・削除 ----------
 document.querySelectorAll('[data-action]').forEach((btn) => {
