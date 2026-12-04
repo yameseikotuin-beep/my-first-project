@@ -405,12 +405,12 @@ const METRIC_DEFS = {
     note: 'ゆったりしたズボンやスカートでは誤差が出やすい項目です。脚の形がわかる服装で撮影してください。',
     advice: '<b>内もも・お尻の筋トレ</b>：O脚傾向はクッションを膝で挟むスクワット、X脚傾向は横向きで脚を開くクラムシェル運動を10回×2セット。',
   },
-  forwardHead: {
-    name: '頭の前方突出（ストレートネック）', view: 'side', unit: '°', good: 15, bad: 20,
-    advice: '<b>あご引き運動</b>：壁に背中をつけ、あごを水平に引いて後頭部を壁に近づけ5秒×10回。画面を目の高さに上げましょう。',
+  headPosition: {
+    name: '頭の位置（ストレートネック・猫背）', view: 'side', unit: '°', good: 3, bad: 6,
+    advice: '<b>あご引き運動と胸を開くストレッチ</b>：壁に背中をつけ、あごを水平に引いて後頭部を壁に近づけ5秒×10回。ドア枠に両腕をかけて胸を前に出すストレッチも20秒。画面は目の高さに上げましょう。',
   },
   trunkLean: {
-    name: '上半身の傾き（猫背・反り腰）', view: 'side', unit: '°', good: 6, bad: 12,
+    name: '肩の位置（反り腰・前かがみ）', view: 'side', unit: '°', good: 6, bad: 12,
     advice: '<b>胸を開くストレッチ</b>：ドア枠に両腕をかけて胸を前に出し20秒。反り腰傾向の場合は、膝立ちで股関節前側を伸ばすストレッチも効果的です。',
   },
   kneeSide: {
@@ -670,19 +670,21 @@ function analyzeSide(lm) {
   const leanAngle = (lower, upper) => deg(Math.atan2(facing * (upper.x - lower.x), lower.y - upper.y));
 
   {
-    const v = leanAngle(sh, ear);
-    const m = makeMetric('forwardHead', v);
-    if (m.status === 'good') m.detail = '耳が肩のほぼ真上にあります。';
-    else m.detail = v > 0 ? '頭が肩より前に出ています（ストレートネック傾向）。' : '頭が後ろに引けています。';
-    metrics.forwardHead = m;
-    overlay.lines.push({ a: sh, b: ear, status: m.status });
+    // 耳と肩を比べると、肩を後ろに引いただけで「頭が前に出ている」と判定されてしまうため、
+    // 肩より動きにくい骨盤を基準に、耳がどれだけ前にあるかを見る（頭の突き出しと背中の丸まりの両方が表れる）
+    const v = leanAngle(hip, ear);
+    const m = makeMetric('headPosition', v);
+    if (m.status === 'good') m.detail = '耳が骨盤のほぼ真上にあります。';
+    else m.detail = v > 0 ? '頭が骨盤より前に出ています（ストレートネック・猫背傾向）。' : '頭が後ろに引けています。';
+    metrics.headPosition = m;
+    overlay.lines.push({ a: hip, b: ear, status: m.status });
   }
 
   {
     const v = leanAngle(hip, sh);
     const m = makeMetric('trunkLean', v);
     if (m.status === 'good') m.detail = '肩が骨盤のほぼ真上にあります。';
-    else m.detail = v > 0 ? '上半身が前に倒れています（猫背・前かがみ傾向）。' : '上半身が後ろに反っています（反り腰・スウェイバック傾向）。';
+    else m.detail = v > 0 ? '肩が骨盤より前に出ています（前かがみ傾向）。' : '肩が骨盤より後ろにあります（反り腰・胸の張りすぎ傾向）。';
     metrics.trunkLean = m;
     overlay.lines.push({ a: hip, b: sh, status: m.status });
   }
