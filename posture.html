@@ -406,12 +406,22 @@ const METRIC_DEFS = {
     advice: '<b>内もも・お尻の筋トレ</b>：O脚傾向はクッションを膝で挟むスクワット、X脚傾向は横向きで脚を開くクラムシェル運動を10回×2セット。',
   },
   headPosition: {
-    name: '頭の位置（ストレートネック・猫背）', view: 'side', unit: '°', good: 3, bad: 6,
+    name: '頭の位置（ストレートネック）', view: 'side', unit: '°', good: 3, bad: 6,
     advice: '<b>あご引き運動と胸を開くストレッチ</b>：壁に背中をつけ、あごを水平に引いて後頭部を壁に近づけ5秒×10回。ドア枠に両腕をかけて胸を前に出すストレッチも20秒。画面は目の高さに上げましょう。',
   },
   trunkLean: {
     name: '肩の位置（反り腰・前かがみ）', view: 'side', unit: '°', good: 6, bad: 12,
     advice: '<b>胸を開くストレッチ</b>：ドア枠に両腕をかけて胸を前に出し20秒。反り腰傾向の場合は、膝立ちで股関節前側を伸ばすストレッチも効果的です。',
+  },
+  upperBack: {
+    name: '背中の丸まり（猫背）', view: 'side', unit: '°', good: 4, bad: 9,
+    note: '背中の輪郭から推定します。髪が背中にかかっていたり、ゆったりした服だと誤差が出やすい項目です。',
+    advice: '<b>胸椎（背中上部）を反らす運動</b>：丸めたバスタオルを肩甲骨の下に横向きに置いて仰向けになり、両腕を頭の上に伸ばして1分。四つ這いで背中を丸める・反らすキャット＆カウも10回。',
+  },
+  roundShoulder: {
+    name: '肩の巻き込み（巻き肩）', view: 'side', unit: '%', good: 16, bad: 22,
+    note: '背中の輪郭から肩がどれだけ前にあるかを、胴体の長さに対する割合で示します。体の厚みや服装で誤差が出やすい項目です。',
+    advice: '<b>胸の前を伸ばして肩甲骨を寄せる</b>：ドア枠に肘をかけて胸を前に出すストレッチを20秒×2回。両腕を「W」の形にして肩甲骨を背骨に寄せ、5秒キープ×10回。',
   },
   kneeSide: {
     name: '膝の伸び具合', view: 'side', unit: '°', good: 8, bad: 14,
@@ -454,6 +464,7 @@ async function ensureModel() {
         numPoses: 1,
         minPoseDetectionConfidence: 0.5,
         minPosePresenceConfidence: 0.5,
+        outputSegmentationMasks: true, // 背中の輪郭（猫背・巻き肩）を測るために人物の領域も出力する
       });
       try {
         poseLandmarker = await create('GPU');
@@ -501,11 +512,15 @@ async function analyzeView(view, source, srcW, srcH) {
     setStatus('姿勢を解析しています…');
     const result = landmarker.detect(canvas);
     const raw = result.landmarks && result.landmarks[0];
+    // 人物領域のマスク（0〜1）をコピーしておき、結果は解放する
+    const mk = result.segmentationMasks && result.segmentationMasks[0];
+    const mask = mk ? { data: mk.getAsFloat32Array().slice(), w: mk.width, h: mk.height } : null;
+    if (result.close) result.close();
     if (!raw) {
       state[view] = { canvas, landmarks: null, metrics: {}, warnings: ['人物を検出できませんでした。全身がはっきり写った写真を使ってください。'] };
     } else {
       const lm = raw.map((p) => ({ x: p.x * canvas.width, y: p.y * canvas.height, v: p.visibility ?? 1 }));
-      const { metrics, warnings, overlay } = view === 'front' ? analyzeFront(lm) : analyzeSide(lm);
+      const { metrics, warnings, overlay } = view === 'front' ? analyzeFront(lm) : analyzeSide(lm, mask, canvas.width, canvas.height);
       state[view] = { canvas, landmarks: lm, metrics, warnings, overlay };
     }
     setStatus('解析が完了しました。');
@@ -641,7 +656,7 @@ function analyzeFront(lm) {
 }
 
 // ---------- 横の分析 ----------
-function analyzeSide(lm) {
+function analyzeSide(lm, mask, W, H) {
   const warnings = [];
   const metrics = {};
   const overlay = { lines: [] };
@@ -675,7 +690,7 @@ function analyzeSide(lm) {
     const v = leanAngle(hip, ear);
     const m = makeMetric('headPosition', v);
     if (m.status === 'good') m.detail = '耳が骨盤のほぼ真上にあります。';
-    else m.detail = v > 0 ? '頭が骨盤より前に出ています（ストレートネック・猫背傾向）。' : '頭が後ろに引けています。';
+    else m.detail = v > 0 ? '頭が骨盤より前に出ています（ストレートネック傾向）。' : '頭が後ろに引けています。';
     metrics.headPosition = m;
     overlay.lines.push({ a: hip, b: ear, status: m.status });
   }
@@ -700,10 +715,63 @@ function analyzeSide(lm) {
     overlay.lines.push({ a: hip, b: knee, status: m.status }, { a: knee, b: ankle, status: m.status });
   }
 
+  // 背中の輪郭（人物マスクから）を使った猫背・巻き肩
+  const back = mask ? traceBack(mask, W, H, sh, hip, facing) : null;
+  if (back) {
+    const T = Math.hypot(sh.x - hip.x, sh.y - hip.y);
+    // 猫背：背中上部（肩のすぐ下〜胴の4割の高さ）の輪郭に直線を当てはめ、上端が前に倒れている角度。
+    // 首の付け根は髪（ポニーテールなど）がかかりやすく、腰はチュニックなどの裾が広がりやすいため使わない
+    const upper = back.filter((p) => p.f >= 0.06 && p.f <= 0.40);
+    const shRows = back.filter((p) => p.f >= 0.04 && p.f <= 0.2);
+    if (upper.length >= 10) {
+      const n = upper.length;
+      const my = upper.reduce((s, p) => s + p.y, 0) / n;
+      const mx = upper.reduce((s, p) => s + p.x, 0) / n;
+      const slope = upper.reduce((s, p) => s + (p.y - my) * (p.x - mx), 0) / upper.reduce((s, p) => s + (p.y - my) ** 2, 0);
+      const v = Math.max(0, deg(Math.atan(-facing * slope))); // 後ろに反っている場合は 0（反り・胸の張りは肩の位置で判定）
+      const m = makeMetric('upperBack', v);
+      m.detail = m.status === 'good' ? '背中の上部はまっすぐ立っています。' : '背中の上部が前に倒れ、丸まっています（猫背傾向）。';
+      metrics.upperBack = m;
+      const y0 = upper[0].y, y1 = upper[n - 1].y;
+      overlay.lines.push({ a: { x: mx + slope * (y0 - my), y: y0 }, b: { x: mx + slope * (y1 - my), y: y1 }, status: m.status });
+      overlay.contour = upper;
+    }
+    if (shRows.length >= 4) {
+      // 背中の輪郭のうち最も前寄りの位置を基準にする（髪が背中にかかると輪郭が後ろへ膨らむため）
+      const bx = shRows.reduce((best, p) => (facing * (p.x - best) > 0 ? p.x : best), shRows[0].x);
+      const v = Math.max(0, 100 * facing * (sh.x - bx) / T);
+      const m = makeMetric('roundShoulder', v);
+      m.detail = m.status === 'good' ? '肩が背中に対して自然な位置にあります。' : '肩が背中より前に出て、内側に巻き込んでいます（巻き肩傾向）。';
+      metrics.roundShoulder = m;
+      overlay.lines.push({ a: { x: bx, y: sh.y }, b: { x: sh.x, y: sh.y }, status: m.status });
+    }
+  }
+
   // 重心線（くるぶしからの垂直線）
   overlay.plumbX = ankle.x;
   overlay.points = [ear, sh, hip, knee, ankle];
   return { metrics, warnings, overlay };
+}
+
+// 人物マスクから、肩〜骨盤の各高さで背中側の輪郭の x 座標を求める。
+// f は肩(0)〜骨盤(1)の高さの割合。肩と骨盤を結ぶ線上の点から背中側（顔と反対方向）へたどる
+function traceBack(mask, W, H, sh, hip, facing) {
+  const sx = mask.w / W, sy = mask.h / H;
+  const inside = (x, y) => {
+    const mx = Math.round(x * sx), my = Math.round(y * sy);
+    return mx >= 0 && mx < mask.w && my >= 0 && my < mask.h && mask.data[my * mask.w + mx] > 0.5;
+  };
+  const pts = [];
+  const step = 1 / sx;
+  for (let f = 0; f <= 0.6; f += 0.02) {
+    const y = sh.y + (hip.y - sh.y) * f;
+    const cx = sh.x + (hip.x - sh.x) * f;
+    if (!inside(cx, y)) continue;
+    let x = cx;
+    while (inside(x - facing * step, y)) x -= facing * step;
+    pts.push({ f: Math.round(f * 100) / 100, x, y });
+  }
+  return pts.length >= 15 ? pts : null;
 }
 
 // ---------- 描画 ----------
@@ -741,6 +809,15 @@ function drawView(view, src, lm, overlay) {
     ctx.lineTo(overlay.plumbX, src.height);
     ctx.stroke();
     ctx.restore();
+  }
+
+  if (overlay?.contour) {
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (const p of overlay.contour) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, lw * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   for (const line of overlay?.lines || []) {
@@ -821,7 +898,7 @@ function renderResults() {
   let summary = `<p><b>${score >= 80 ? 'バランスの良い姿勢です。' : score >= 60 ? 'いくつか気になるポイントがあります。' : '姿勢のゆがみが目立ちます。'}</b></p>`;
   summary += `<p class="muted">良好 ${counts.good}項目 ／ 注意 ${counts.caution}項目 ／ 要改善 ${counts.bad}項目</p>`;
   if (!state.front?.landmarks) summary += '<p class="muted">正面の写真を追加すると、左右のバランスもチェックできます。</p>';
-  if (!state.side?.landmarks) summary += '<p class="muted">横の写真を追加すると、猫背やストレートネックもチェックできます。</p>';
+  if (!state.side?.landmarks) summary += '<p class="muted">横の写真を追加すると、猫背・巻き肩・ストレートネックもチェックできます。</p>';
   if (prev) {
     const d = score - prev.score;
     summary += `<p class="muted">前回（${formatDate(prev.date)}）：${prev.score}点 → 今回 ${score}点 <b style="color:${d >= 0 ? STATUS_COLOR.good : STATUS_COLOR.bad}">${d >= 0 ? '+' : ''}${d}</b></p>`;
@@ -904,7 +981,7 @@ function renderHistory() {
   $('history-list').innerHTML = list.map((h) => {
     const chips = Object.keys(METRIC_DEFS).filter((k) => h.metrics[k]).map((k) => {
       const m = h.metrics[k];
-      return `<span class="badge ${m.status}" title="${METRIC_DEFS[k].name}">${METRIC_DEFS[k].name.replace(/（.*）/, '')} ${m.value}°</span>`;
+      return `<span class="badge ${m.status}" title="${METRIC_DEFS[k].name}">${METRIC_DEFS[k].name.replace(/（.*）/, '')} ${m.value}${METRIC_DEFS[k].unit}</span>`;
     }).join('');
     const sc = h.score >= 80 ? STATUS_COLOR.good : h.score >= 60 ? STATUS_COLOR.caution : STATUS_COLOR.bad;
     return `<div class="history-item">
