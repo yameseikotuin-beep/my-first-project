@@ -185,6 +185,11 @@
   .metric .advice b{color:var(--accent-dark);}
 
   .save-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;align-items:center;}
+  .ba-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0;}
+  .ba-form label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;font-weight:bold;min-width:0;}
+  .ba-form select{font:inherit;font-weight:normal;padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;min-width:0;width:100%;}
+  @media (max-width:480px){.ba-form{grid-template-columns:1fr;}}
+  .ba-preview{width:100%;margin-top:12px;border:1px solid #e2e8f0;border-radius:8px;}
   .save-row input{
     flex:1;min-width:160px;
     font:inherit;font-size:.92rem;
@@ -325,6 +330,23 @@
     <div class="history-list" id="history-list"></div>
     <div class="btn-row hidden" id="history-actions" style="margin-top:12px;">
       <button type="button" class="danger" id="clear-history">すべての記録を削除</button>
+    </div>
+  </section>
+
+  <section class="panel" id="ba-panel">
+    <h2>4. ビフォーアフター</h2>
+    <p class="muted" id="ba-empty">記録した結果（写真つき）を2つ選んで、並べて比べる画像を作れます。施術の前後などで「この結果を記録する」を押しておいてください。</p>
+    <div id="ba-body" class="hidden">
+      <div class="ba-form">
+        <label>ビフォー<select id="ba-before"></select></label>
+        <label>アフター<select id="ba-after"></select></label>
+      </div>
+      <div class="btn-row">
+        <button type="button" id="ba-make">ビフォーアフター画像を作成</button>
+        <button type="button" class="secondary hidden" id="ba-save">画像を保存</button>
+      </div>
+      <p class="muted" id="ba-msg"></p>
+      <img id="ba-preview" class="ba-preview hidden" alt="ビフォーアフター画像">
     </div>
   </section>
 </main>
@@ -942,8 +964,11 @@ function saveHistory(list) {
       localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
       return true;
     } catch (e) {
+      // 容量オーバー時は、古い記録の写真 → サムネイルの順に削る
+      const withPhotos = [...list].reverse().find((h) => h.photos);
       const target = [...list].reverse().find((h) => h.thumb);
-      if (target) delete target.thumb;
+      if (withPhotos) delete withPhotos.photos;
+      else if (target) delete target.thumb;
       else if (list.length > 1) list.pop();
       else return false;
     }
@@ -961,6 +986,35 @@ function makeThumb(view) {
   return c.toDataURL('image/jpeg', 0.7);
 }
 
+// 線つき写真のうち、人物の周りの範囲（全身＋少し余白）
+function cropPerson(view) {
+  const cv = $(`${view}-canvas`);
+  const pts = state[view].landmarks.filter((q) => q.v >= 0.3);
+  const ys = pts.map((q) => q.y), xs = pts.map((q) => q.x);
+  const bodyH = Math.max(...ys) - Math.min(...ys);
+  const y0 = Math.max(0, Math.min(...ys) - bodyH * 0.18), y1 = Math.min(cv.height, Math.max(...ys) + bodyH * 0.08);
+  const h = y1 - y0;
+  const w = Math.min(cv.width, h * 0.62);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const x0 = Math.max(0, Math.min(cv.width - w, cx - w / 2));
+  return { src: cv, sx: x0, sy: y0, width: w, height: h };
+}
+
+// 記録用の写真（正面・横）。容量を抑えるため高さ 520px の JPEG にする
+function makePhotos() {
+  const out = {};
+  for (const v of ['front', 'side']) {
+    if (!state[v]?.landmarks) continue;
+    const r = cropPerson(v);
+    const c = document.createElement('canvas');
+    c.height = 520;
+    c.width = Math.round(r.width * 520 / r.height);
+    c.getContext('2d').drawImage(r.src, r.sx, r.sy, r.width, r.height, 0, 0, c.width, c.height);
+    out[v] = c.toDataURL('image/jpeg', 0.72);
+  }
+  return out;
+}
+
 function formatDate(iso) {
   const d = new Date(iso);
   const pad = (n) => String(n).padStart(2, '0');
@@ -969,6 +1023,7 @@ function formatDate(iso) {
 
 function renderHistory() {
   const list = loadHistory();
+  renderBeforeAfter();
   $('history-empty').classList.toggle('hidden', list.length > 0);
   $('history-actions').classList.toggle('hidden', list.length === 0);
   renderTrend(list);
@@ -1028,6 +1083,7 @@ $('save-btn').addEventListener('click', () => {
     memo: $('memo').value.trim(),
     metrics: stored,
     thumb: makeThumb(thumbView),
+    photos: makePhotos(), // ビフォーアフター用（線つき・人物の周りを切り出し）
   };
   const list = [entry, ...loadHistory()].slice(0, HISTORY_MAX);
   if (saveHistory(list)) {
@@ -1061,18 +1117,7 @@ function buildReportImage() {
   const W = 1080, PAD = 48;
   const FONT = '"Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif';
   // 人物の周りだけを切り出して大きく見せる
-  const views = ['front', 'side'].filter((v) => state[v]?.landmarks).map((v) => {
-    const cv = $(`${v}-canvas`);
-    const pts = state[v].landmarks.filter((q) => q.v >= 0.3);
-    const ys = pts.map((q) => q.y), xs = pts.map((q) => q.x);
-    const bodyH = Math.max(...ys) - Math.min(...ys);
-    const y0 = Math.max(0, Math.min(...ys) - bodyH * 0.18), y1 = Math.min(cv.height, Math.max(...ys) + bodyH * 0.08);
-    const h = y1 - y0;
-    const w = Math.min(cv.width, h * 0.62);
-    const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-    const x0 = Math.max(0, Math.min(cv.width - w, cx - w / 2));
-    return { src: cv, sx: x0, sy: y0, width: w, height: h };
-  });
+  const views = ['front', 'side'].filter((v) => state[v]?.landmarks).map(cropPerson);
   const gap = 24;
   const photoW = views.length ? (W - PAD * 2 - gap * (views.length - 1)) / views.length : 0;
   const photoH = views.length ? Math.min(900, Math.max(...views.map((c) => photoW * c.height / c.width))) : 0;
@@ -1171,18 +1216,17 @@ function buildReportImage() {
   return c;
 }
 
-$('export-btn').addEventListener('click', async () => {
-  const msg = $('export-msg');
-  const canvas = buildReportImage();
+// スマホは共有メニュー（「画像を保存」で写真アプリへ）、それ以外はダウンロード
+async function saveImage(canvas, prefix, msg) {
   const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
   if (!blob) { msg.textContent = '画像を作成できませんでした。'; return; }
   const d = new Date();
-  const name = `posture-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.png`;
+  const p2 = (n) => String(n).padStart(2, '0');
+  const name = `${prefix}-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.png`;
   const file = new File([blob], name, { type: 'image/png' });
-  // スマホは共有メニューから「画像を保存」で写真アプリに保存できる
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: '姿勢分析レポート' });
+      await navigator.share({ files: [file], title: '姿勢分析' });
       msg.textContent = '';
       return;
     } catch (e) {
@@ -1198,7 +1242,148 @@ $('export-btn').addEventListener('click', async () => {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   msg.textContent = '画像を保存しました（ダウンロードフォルダを確認してください）。';
+}
+
+$('export-btn').addEventListener('click', () => saveImage(buildReportImage(), 'posture', $('export-msg')));
+
+// ---------- ビフォーアフター ----------
+const REPORT_FONT = '"Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif';
+let baCanvas = null;
+
+function renderBeforeAfter() {
+  const list = loadHistory().filter((h) => h.photos && (h.photos.front || h.photos.side));
+  $('ba-empty').classList.toggle('hidden', list.length >= 2);
+  $('ba-body').classList.toggle('hidden', list.length < 2);
+  if (list.length < 2) return;
+  const opt = (h) => `<option value="${h.id}">${formatDate(h.date)}　${h.score}点${h.memo ? '　' + escapeHtml(h.memo.slice(0, 12)) : ''}</option>`;
+  const prevB = $('ba-before').value, prevA = $('ba-after').value;
+  $('ba-before').innerHTML = list.map(opt).join('');
+  $('ba-after').innerHTML = list.map(opt).join('');
+  // 初期値：ビフォー＝ひとつ前の記録、アフター＝最新の記録
+  $('ba-before').value = list.some((h) => h.id === prevB) ? prevB : list[1].id;
+  $('ba-after').value = list.some((h) => h.id === prevA) ? prevA : list[0].id;
+}
+
+const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+
+async function buildBeforeAfter(before, after) {
+  const W = 1080, PAD = 40, GAP = 20, F = REPORT_FONT;
+  const colW = (W - PAD * 2 - GAP) / 2;
+  const views = ['front', 'side'].filter((v) => before.photos?.[v] && after.photos?.[v]);
+  const imgs = {};
+  for (const v of views) imgs[v] = [await loadImg(before.photos[v]), await loadImg(after.photos[v])];
+  const rowH = (v) => Math.min(760, Math.max(...imgs[v].map((i) => colW * i.height / i.width)));
+  const keys = Object.keys(METRIC_DEFS).filter((k) => before.metrics?.[k] && after.metrics?.[k]);
+  const H = PAD + 80 + 160 + views.reduce((s, v) => s + rowH(v) + 60, 0) + 64 + keys.length * 58 + 140;
+
+  const c = document.createElement('canvas');
+  c.width = W; c.height = Math.ceil(H);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, c.height);
+  const text = (t, x, y, font, color, align = 'left') => { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(t, x, y); };
+  const scoreColor = (sc) => sc >= 80 ? STATUS_COLOR.good : sc >= 60 ? STATUS_COLOR.caution : STATUS_COLOR.bad;
+
+  text('ビフォーアフター', W / 2, PAD + 46, `bold 46px ${F}`, '#0f172a', 'center');
+  let y = PAD + 80;
+
+  // 列見出し（日付・点数・メモ）
+  [before, after].forEach((h, i) => {
+    const cx = PAD + i * (colW + GAP) + colW / 2;
+    ctx.fillStyle = i === 0 ? '#64748b' : '#0f766e';
+    ctx.fillRect(cx - colW / 2, y, colW, 50);
+    text(i === 0 ? 'BEFORE' : 'AFTER', cx, y + 36, `bold 30px ${F}`, '#ffffff', 'center');
+    let head = formatDate(h.date) + (h.memo ? `　${h.memo}` : '');
+    ctx.font = `26px ${F}`;
+    while (ctx.measureText(head).width > colW - 10 && head.length > 2) head = head.slice(0, -2) + '…';
+    text(head, cx, y + 88, `26px ${F}`, '#475569', 'center');
+    text(`${h.score}`, cx - 8, y + 140, `bold 56px ${F}`, scoreColor(h.score), 'right');
+    text('点', cx, y + 140, `26px ${F}`, '#64748b', 'left');
+  });
+  // 点数の変化
+  const d = after.score - before.score;
+  text(d === 0 ? '±0' : `${d > 0 ? '+' : ''}${d}`, W / 2, y + 130, `bold 34px ${F}`, d > 0 ? STATUS_COLOR.good : d < 0 ? STATUS_COLOR.bad : '#64748b', 'center');
+  text('→', W / 2, y + 92, `bold 34px ${F}`, '#94a3b8', 'center');
+  y += 160;
+
+  // 写真
+  for (const v of views) {
+    const h = rowH(v);
+    text(v === 'front' ? '正面' : '横', PAD, y + 30, `bold 28px ${F}`, '#334155');
+    y += 44;
+    imgs[v].forEach((img, i) => {
+      const ih = Math.min(h, colW * img.height / img.width);
+      const iw = ih * img.width / img.height;
+      const x = PAD + i * (colW + GAP) + (colW - iw) / 2;
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(PAD + i * (colW + GAP), y, colW, h);
+      ctx.drawImage(img, x, y + (h - ih) / 2, iw, ih);
+    });
+    y += h + 16;
+  }
+
+  // 項目ごとの比較
+  y += 20;
+  text('項目', PAD, y + 26, `bold 24px ${F}`, '#64748b');
+  text('ビフォー', W - PAD - 300, y + 26, `bold 24px ${F}`, '#64748b', 'right');
+  text('アフター', W - PAD - 140, y + 26, `bold 24px ${F}`, '#64748b', 'right');
+  text('変化', W - PAD, y + 26, `bold 24px ${F}`, '#64748b', 'right');
+  y += 44;
+  for (const k of keys) {
+    const def = METRIC_DEFS[k], b = before.metrics[k], a = after.metrics[k];
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(PAD, y, W - PAD * 2, 2);
+    const ty = y + 40;
+    let name = def.name;
+    ctx.font = `26px ${F}`;
+    while (ctx.measureText(name).width > W - PAD * 2 - 470 && name.length > 2) name = name.slice(0, -2) + '…';
+    text(name, PAD, ty, `26px ${F}`, '#0f172a');
+    text(`${b.value}${def.unit}`, W - PAD - 300, ty, `bold 26px ${F}`, STATUS_COLOR[b.status], 'right');
+    text(`${a.value}${def.unit}`, W - PAD - 140, ty, `bold 26px ${F}`, STATUS_COLOR[a.status], 'right');
+    // 数値が小さいほど良い項目なので、減っていれば改善（緑）。
+    // 増えても判定が悪くなっていなければ（良好のまま等）グレーにして、誤差で不安にさせないようにする
+    const dv = round1(a.value - b.value);
+    const rank = { good: 0, caution: 1, bad: 2 };
+    const label = Math.abs(dv) < 0.05 ? '→' : dv < 0 ? `▼${Math.abs(dv)}` : `▲${dv}`;
+    const col = Math.abs(dv) < 0.05 ? '#64748b' : dv < 0 ? STATUS_COLOR.good : rank[a.status] > rank[b.status] ? STATUS_COLOR.bad : '#64748b';
+    text(label, W - PAD, ty, `bold 26px ${F}`, col, 'right');
+    y += 58;
+  }
+  y += 20;
+  text('▼ 数値が小さくなった（改善）　▲ 数値が大きくなった（赤は判定が悪化）', PAD, y + 14, `22px ${F}`, '#64748b');
+  text('※ 写真から推定した目安です。医療的な診断ではありません。', PAD, c.height - 30, `22px ${F}`, '#94a3b8');
+  return c;
+}
+
+$('ba-make').addEventListener('click', async () => {
+  const list = loadHistory();
+  const before = list.find((h) => h.id === $('ba-before').value);
+  const after = list.find((h) => h.id === $('ba-after').value);
+  const msg = $('ba-msg');
+  if (!before || !after) return;
+  if (before.id === after.id) { msg.textContent = 'ビフォーとアフターに別の記録を選んでください。'; return; }
+  if (!['front', 'side'].some((v) => before.photos?.[v] && after.photos?.[v])) {
+    msg.textContent = '2つの記録に、同じ向き（正面または横）の写真がありません。';
+    return;
+  }
+  baCanvas = await buildBeforeAfter(before, after);
+  $('ba-preview').src = baCanvas.toDataURL('image/jpeg', 0.85);
+  $('ba-preview').classList.remove('hidden');
+  $('ba-save').classList.remove('hidden');
+  msg.textContent = '';
 });
+
+// 選び直したら、前に作った画像は隠す（違う組み合わせの画像を保存しないように）
+for (const id of ['ba-before', 'ba-after']) {
+  $(id).addEventListener('change', () => {
+    baCanvas = null;
+    $('ba-preview').classList.add('hidden');
+    $('ba-save').classList.add('hidden');
+    $('ba-msg').textContent = '';
+  });
+}
+
+$('ba-save').addEventListener('click', () => { if (baCanvas) saveImage(baCanvas, 'posture-before-after', $('ba-msg')); });
 
 // ---------- 写真の選択・削除 ----------
 document.querySelectorAll('[data-action]').forEach((btn) => {
