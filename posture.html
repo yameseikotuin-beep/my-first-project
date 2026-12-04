@@ -190,6 +190,12 @@
   .ba-form select{font:inherit;font-weight:normal;padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;min-width:0;width:100%;}
   @media (max-width:480px){.ba-form{grid-template-columns:1fr;}}
   .ba-preview{width:100%;margin-top:12px;border:1px solid #e2e8f0;border-radius:8px;}
+  .qb-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 10px;}
+  .qb-opts label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;font-weight:bold;min-width:0;}
+  .qb-opts input[type=text],.qb-opts select{font:inherit;font-weight:normal;padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;min-width:0;width:100%;}
+  .qb-opts .check{flex-direction:row;align-items:center;font-weight:normal;grid-column:1 / -1;}
+  .qb-opts .check input{width:18px;height:18px;}
+  @media (max-width:480px){.qb-opts{grid-template-columns:1fr;}}
   .save-row input{
     flex:1;min-width:160px;
     font:inherit;font-size:.92rem;
@@ -350,6 +356,51 @@
       <p class="muted" id="ba-msg"></p>
       <img id="ba-preview" class="ba-preview hidden" alt="ビフォーアフター画像">
     </div>
+  </section>
+
+  <section class="panel" id="qb-panel">
+    <h2>5. かんたんビフォーアフター</h2>
+    <p class="muted">姿勢分析とは別に、好きな写真2枚を並べたビフォーアフター画像をその場で作れます（記録には残りません）。</p>
+    <div class="views" style="margin-top:14px;">
+      <div class="view-card">
+        <h3>ビフォー</h3>
+        <div class="canvas-wrap" id="qb-before-wrap">
+          <div class="placeholder"><div class="figure">📷</div>施術前などの写真</div>
+          <canvas id="qb-before-canvas"></canvas>
+        </div>
+        <div class="btn-row">
+          <button type="button" data-qb="pick" data-slot="before">写真を選ぶ</button>
+          <button type="button" class="secondary" data-qb="camera" data-slot="before">カメラで撮る</button>
+          <button type="button" class="secondary hidden" data-qb="clear" data-slot="before">削除</button>
+        </div>
+        <input type="file" accept="image/*" id="qb-before-file" class="hidden">
+      </div>
+      <div class="view-card">
+        <h3>アフター</h3>
+        <div class="canvas-wrap" id="qb-after-wrap">
+          <div class="placeholder"><div class="figure">📷</div>施術後などの写真</div>
+          <canvas id="qb-after-canvas"></canvas>
+        </div>
+        <div class="btn-row">
+          <button type="button" data-qb="pick" data-slot="after">写真を選ぶ</button>
+          <button type="button" class="secondary" data-qb="camera" data-slot="after">カメラで撮る</button>
+          <button type="button" class="secondary hidden" data-qb="clear" data-slot="after">削除</button>
+        </div>
+        <input type="file" accept="image/*" id="qb-after-file" class="hidden">
+      </div>
+    </div>
+    <div class="qb-opts">
+      <label>タイトル<input type="text" id="qb-title" maxlength="30" value="ビフォーアフター" placeholder="空欄ならタイトルなし"></label>
+      <label>並べ方<select id="qb-layout"><option value="row">左右に並べる</option><option value="col">上下に並べる</option></select></label>
+      <label class="check"><input type="checkbox" id="qb-align" checked>人物の大きさと位置をそろえる（AIで人を見つけて切り出します）</label>
+      <label class="check"><input type="checkbox" id="qb-date" checked>今日の日付を入れる</label>
+    </div>
+    <div class="btn-row">
+      <button type="button" id="qb-make" disabled>画像を作成</button>
+      <button type="button" class="secondary hidden" id="qb-save">画像を保存</button>
+    </div>
+    <p class="muted" id="qb-msg"></p>
+    <img id="qb-preview" class="ba-preview hidden" alt="ビフォーアフター画像">
   </section>
 </main>
 
@@ -1407,6 +1458,171 @@ $('ba-save-photo').addEventListener('click', async () => {
   saveImage(await buildBeforeAfter(before, after, true), 'posture-before-after-photo', $('ba-msg'));
 });
 
+// ---------- かんたんビフォーアフター（写真2枚から） ----------
+const quick = { before: null, after: null }; // { img: canvas, box: 人物の範囲 or null }
+let qbCanvas = null;
+
+function setQuickPhoto(slot, source, w = source.width, h = source.height) {
+  const scale = Math.min(1, 1600 / Math.max(w, h));
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * scale);
+  c.height = Math.round(h * scale);
+  c.getContext('2d').drawImage(source, 0, 0, c.width, c.height);
+  quick[slot] = { img: c, box: undefined };
+  const pv = $(`qb-${slot}-canvas`);
+  pv.width = c.width; pv.height = c.height;
+  pv.getContext('2d').drawImage(c, 0, 0);
+  $(`qb-${slot}-wrap`).classList.add('has-image');
+  document.querySelector(`[data-qb="clear"][data-slot="${slot}"]`).classList.remove('hidden');
+  quickChanged();
+}
+
+function quickChanged() {
+  qbCanvas = null;
+  $('qb-preview').classList.add('hidden');
+  $('qb-save').classList.add('hidden');
+  $('qb-msg').textContent = '';
+  $('qb-make').disabled = !(quick.before && quick.after);
+}
+
+// AIで人物の範囲（ランドマークの外枠）を求める。見つからなければ null
+async function findPersonBox(photo) {
+  if (photo.box !== undefined) return photo.box;
+  const landmarker = await ensureModel();
+  const r = landmarker.detect(photo.img);
+  const lm = r.landmarks && r.landmarks[0];
+  if (r.close) r.close();
+  if (!lm) return (photo.box = null);
+  const pts = lm.filter((p) => (p.visibility ?? 1) >= 0.3).map((p) => ({ x: p.x * photo.img.width, y: p.y * photo.img.height }));
+  if (pts.length < 5) return (photo.box = null);
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const bh = y1 - y0;
+  // 頭のてっぺん（ランドマークより上）と足元に余白をとる
+  return (photo.box = { x0, x1, y0: y0 - bh * 0.18, y1: y1 + bh * 0.08 });
+}
+
+// 画像の範囲外も含む切り出し枠を描く（はみ出した部分は白）
+function drawBox(ctx, img, b, dx, dy, dw, dh) {
+  const sx0 = Math.max(0, b.x), sy0 = Math.max(0, b.y);
+  const sx1 = Math.min(img.width, b.x + b.w), sy1 = Math.min(img.height, b.y + b.h);
+  if (sx1 <= sx0 || sy1 <= sy0) return;
+  const k = dw / b.w;
+  ctx.drawImage(img, sx0, sy0, sx1 - sx0, sy1 - sy0, dx + (sx0 - b.x) * k, dy + (sy0 - b.y) * k, (sx1 - sx0) * k, (sy1 - sy0) * k);
+}
+
+async function buildQuickImage() {
+  const photos = [quick.before, quick.after];
+  let boxes;
+  if ($('qb-align').checked) {
+    const found = [];
+    for (const p of photos) found.push(await findPersonBox(p));
+    if (found.every(Boolean)) {
+      // 2枚とも同じ縦横比の枠にし、人物の高さが同じになるようにする
+      const aspect = Math.max(...found.map((b) => (b.x1 - b.x0) * 1.3 / (b.y1 - b.y0)), 0.55);
+      boxes = found.map((b) => {
+        const h = b.y1 - b.y0, w = h * aspect, cx = (b.x0 + b.x1) / 2;
+        return { x: cx - w / 2, y: b.y0, w, h };
+      });
+    } else {
+      $('qb-msg').textContent = '人物を見つけられない写真があったため、写真全体を並べました。';
+    }
+  }
+  if (!boxes) {
+    // 1枚目の縦横比に合わせ、2枚目は中央を切り出す
+    const aspect = photos[0].img.width / photos[0].img.height;
+    boxes = photos.map((p) => {
+      const iw = p.img.width, ih = p.img.height;
+      let w = iw, h = iw / aspect;
+      if (h > ih) { h = ih; w = ih * aspect; }
+      return { x: (iw - w) / 2, y: (ih - h) / 2, w, h };
+    });
+  }
+  const aspect = boxes[0].w / boxes[0].h;
+  const W = 1080, PAD = 40, GAP = 20, F = REPORT_FONT;
+  const row = $('qb-layout').value === 'row';
+  const title = $('qb-title').value.trim();
+  const withDate = $('qb-date').checked;
+  const headH = (title ? 70 : 0) + (withDate ? 44 : 0) + (title || withDate ? 16 : 0);
+  let cw, ch;
+  if (row) { cw = (W - PAD * 2 - GAP) / 2; ch = Math.min(1400, cw / aspect); cw = ch * aspect; }
+  else { cw = W - PAD * 2; ch = Math.min(900, cw / aspect); cw = ch * aspect; }
+  const LABEL = 54;
+  const H = PAD + headH + (row ? LABEL + ch : (LABEL + ch) * 2 + GAP) + PAD;
+
+  const c = document.createElement('canvas');
+  c.width = W; c.height = Math.ceil(H);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, c.height);
+  const text = (t, x, y, font, color) => { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.fillText(t, x, y); };
+  let y = PAD;
+  if (title) { text(title, W / 2, y + 48, `bold 46px ${F}`, '#0f172a'); y += 70; }
+  if (withDate) { const d = new Date(); text(`${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`, W / 2, y + 30, `26px ${F}`, '#64748b'); y += 44; }
+  if (title || withDate) y += 16;
+
+  photos.forEach((p, i) => {
+    const colW = (W - PAD * 2 - GAP) / 2;
+    const x = row ? PAD + i * (colW + GAP) + (colW - cw) / 2 : (W - cw) / 2;
+    const top = row ? y : y + i * (LABEL + ch + GAP);
+    ctx.fillStyle = i === 0 ? '#64748b' : '#0f766e';
+    ctx.fillRect(x, top, cw, LABEL);
+    text(i === 0 ? 'BEFORE' : 'AFTER', x + cw / 2, top + 38, `bold 30px ${F}`, '#ffffff');
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(x, top + LABEL, cw, ch);
+    drawBox(ctx, p.img, boxes[i], x, top + LABEL, cw, ch);
+  });
+  return c;
+}
+
+document.querySelectorAll('[data-qb]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const slot = btn.dataset.slot;
+    if (btn.dataset.qb === 'pick') $(`qb-${slot}-file`).click();
+    else if (btn.dataset.qb === 'camera') openCamera(`qb-${slot}`);
+    else {
+      quick[slot] = null;
+      $(`qb-${slot}-wrap`).classList.remove('has-image');
+      btn.classList.add('hidden');
+      quickChanged();
+    }
+  });
+});
+['before', 'after'].forEach((slot) => {
+  $(`qb-${slot}-file`).addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const img = await loadImageFromFile(file);
+      setQuickPhoto(slot, img, img.naturalWidth, img.naturalHeight);
+    } catch (err) {
+      $('qb-msg').textContent = err.message;
+    }
+  });
+});
+for (const id of ['qb-title', 'qb-layout', 'qb-align', 'qb-date']) $(id).addEventListener('change', quickChanged);
+
+$('qb-make').addEventListener('click', async () => {
+  if (!quick.before || !quick.after) return;
+  const btn = $('qb-make');
+  btn.disabled = true;
+  $('qb-msg').textContent = $('qb-align').checked ? '人物を探しています…' : '';
+  try {
+    qbCanvas = await buildQuickImage();
+    if ($('qb-msg').textContent === '人物を探しています…') $('qb-msg').textContent = '';
+    $('qb-preview').src = qbCanvas.toDataURL('image/jpeg', 0.85);
+    $('qb-preview').classList.remove('hidden');
+    $('qb-save').classList.remove('hidden');
+  } catch (e) {
+    console.error(e);
+    $('qb-msg').textContent = 'AIモデルを読み込めませんでした。インターネット接続を確認するか、「人物の大きさと位置をそろえる」を外してください。';
+  } finally {
+    btn.disabled = false;
+  }
+});
+$('qb-save').addEventListener('click', () => { if (qbCanvas) saveImage(qbCanvas, 'before-after', $('qb-msg')); });
+
 // ---------- 写真の選択・削除 ----------
 document.querySelectorAll('[data-action]').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -1469,7 +1685,9 @@ async function openCamera(view) {
   cam.view = view;
   $('cam-hint').textContent = view === 'front'
     ? '正面を向き、頭が上の線、足先が下の線の内側に入るように立ってください'
-    : '体の真横をカメラに向け、頭が上の線、足先が下の線の内側に入るように立ってください';
+    : view === 'side'
+      ? '体の真横をカメラに向け、頭が上の線、足先が下の線の内側に入るように立ってください'
+      : '撮りたい範囲が画面に入るようにしてください。ビフォーとアフターは同じ場所・同じ距離で撮るときれいに比べられます';
   $('camera-modal').classList.remove('hidden');
   try {
     await startStream();
@@ -1497,7 +1715,8 @@ function capture() {
   c.getContext('2d').drawImage(video, 0, 0);
   const view = cam.view;
   closeCamera();
-  analyzeView(view, c, c.width, c.height);
+  if (view.startsWith('qb-')) setQuickPhoto(view.slice(3), c);
+  else analyzeView(view, c, c.width, c.height);
 }
 
 $('cam-shoot').addEventListener('click', () => {
