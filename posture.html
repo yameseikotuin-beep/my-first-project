@@ -196,6 +196,14 @@
   .qb-opts .check{flex-direction:row;align-items:center;font-weight:normal;grid-column:1 / -1;}
   .qb-opts .check input{width:18px;height:18px;}
   @media (max-width:480px){.qb-opts{grid-template-columns:1fr;}}
+  .qb-adjust-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px;}
+  .qb-edit{display:flex;flex-direction:column;gap:6px;min-width:0;}
+  .qb-edit .lbl{font-weight:bold;font-size:.85rem;}
+  .qb-edit canvas{width:100%;border-radius:6px;background:#f1f5f9;touch-action:none;cursor:grab;display:block;}
+  .qb-edit canvas:active{cursor:grabbing;}
+  .qb-edit .zoom{display:flex;align-items:center;gap:6px;font-size:.8rem;color:var(--muted);}
+  .qb-edit .zoom input{flex:1;min-width:0;}
+  .qb-edit button{padding:5px 10px;font-size:.8rem;align-self:flex-start;}
   .save-row input{
     flex:1;min-width:160px;
     font:inherit;font-size:.92rem;
@@ -400,6 +408,24 @@
       <button type="button" class="secondary hidden" id="qb-save">画像を保存</button>
     </div>
     <p class="muted" id="qb-msg"></p>
+    <div id="qb-adjust" class="hidden">
+      <h3 style="margin:14px 0 4px;font-size:1rem;">位置と大きさの微調整</h3>
+      <p class="muted" style="margin:0;">写真を指でドラッグすると位置、スライダーで大きさを調整できます。十字の線が中心の目安です。</p>
+      <div class="qb-adjust-grid">
+        <div class="qb-edit">
+          <span class="lbl">ビフォー</span>
+          <canvas id="qb-edit-before"></canvas>
+          <label class="zoom">縮小<input type="range" id="qb-zoom-before" min="0" max="100" step="1">拡大</label>
+          <button type="button" class="secondary" data-qb-reset="before">元に戻す</button>
+        </div>
+        <div class="qb-edit">
+          <span class="lbl">アフター</span>
+          <canvas id="qb-edit-after"></canvas>
+          <label class="zoom">縮小<input type="range" id="qb-zoom-after" min="0" max="100" step="1">拡大</label>
+          <button type="button" class="secondary" data-qb-reset="after">元に戻す</button>
+        </div>
+      </div>
+    </div>
     <img id="qb-preview" class="ba-preview hidden" alt="ビフォーアフター画像">
   </section>
 </main>
@@ -1461,6 +1487,8 @@ $('ba-save-photo').addEventListener('click', async () => {
 // ---------- かんたんビフォーアフター（写真2枚から） ----------
 const quick = { before: null, after: null }; // { img: canvas, box: 人物の範囲 or null }
 let qbCanvas = null;
+let qbAuto = null;  // 自動で決めた切り出し枠 [ビフォー, アフター]
+let qbBoxes = null; // 微調整後の切り出し枠
 
 function setQuickPhoto(slot, source, w = source.width, h = source.height) {
   const scale = Math.min(1, 1600 / Math.max(w, h));
@@ -1479,6 +1507,9 @@ function setQuickPhoto(slot, source, w = source.width, h = source.height) {
 
 function quickChanged() {
   qbCanvas = null;
+  qbAuto = null;
+  qbBoxes = null;
+  $('qb-adjust').classList.add('hidden');
   $('qb-preview').classList.add('hidden');
   $('qb-save').classList.add('hidden');
   $('qb-msg').textContent = '';
@@ -1521,7 +1552,8 @@ function drawBox(ctx, img, b, dx, dy, dw, dh) {
   ctx.drawImage(img, sx0, sy0, sx1 - sx0, sy1 - sy0, dx + (sx0 - b.x) * k, dy + (sy0 - b.y) * k, (sx1 - sx0) * k, (sy1 - sy0) * k);
 }
 
-async function buildQuickImage() {
+// 自動の切り出し枠（AIで人物をそろえる、またはそろえない場合は中央）を求める
+async function computeQuickBoxes() {
   const photos = [quick.before, quick.after];
   let boxes;
   if ($('qb-align').checked) {
@@ -1571,6 +1603,12 @@ async function buildQuickImage() {
       return { x: (iw - w) / 2, y: (ih - h) / 2, w, h };
     });
   }
+  return boxes;
+}
+
+// 切り出し枠から、ビフォーアフター画像を描く
+function renderQuickImage(boxes) {
+  const photos = [quick.before, quick.after];
   const aspect = boxes[0].w / boxes[0].h;
   const W = 1080, PAD = 40, GAP = 20, F = REPORT_FONT;
   const row = $('qb-layout').value === 'row';
@@ -1634,7 +1672,139 @@ document.querySelectorAll('[data-qb]').forEach((btn) => {
     }
   });
 });
-for (const id of ['qb-title', 'qb-layout', 'qb-align', 'qb-date']) $(id).addEventListener('change', quickChanged);
+// 人物をそろえるかどうかを変えたら作り直し。タイトル・並べ方・日付は、作成済みならその場で反映
+$('qb-align').addEventListener('change', quickChanged);
+for (const id of ['qb-title', 'qb-layout', 'qb-date']) $(id).addEventListener('change', () => { if (qbBoxes) updateQuickPreview(); });
+
+// ---- 微調整（ドラッグで位置、スライダーで大きさ） ----
+const QB_SLOTS = ['before', 'after'];
+const ZOOM_MAX = 4; // 自動の枠から最大4倍まで拡大
+
+function updateQuickPreview() {
+  qbCanvas = renderQuickImage(qbBoxes);
+  $('qb-preview').src = qbCanvas.toDataURL('image/jpeg', 0.85);
+}
+
+// 枠を写真の中に収める
+function clampBox(i) {
+  const img = [quick.before, quick.after][i].img, b = qbBoxes[i];
+  b.x = Math.min(Math.max(0, b.x), Math.max(0, img.width - b.w));
+  b.y = Math.min(Math.max(0, b.y), Math.max(0, img.height - b.h));
+}
+
+// 縮小できる限界（枠が写真より大きくならない倍率）
+function zoomMin(i) {
+  const img = [quick.before, quick.after][i].img, a = qbAuto[i];
+  return Math.min(1, Math.max(a.w / img.width, a.h / img.height));
+}
+
+function syncZoom(i) {
+  const z = qbAuto[i].w / qbBoxes[i].w, zmin = zoomMin(i);
+  $(`qb-zoom-${QB_SLOTS[i]}`).value = String(Math.round(100 * Math.log(z / zmin) / Math.log(ZOOM_MAX / zmin)));
+}
+
+function drawEditor(i) {
+  const cv = $(`qb-edit-${QB_SLOTS[i]}`), b = qbBoxes[i];
+  const w = Math.round((cv.clientWidth || 160) * (window.devicePixelRatio || 1));
+  cv.width = w;
+  cv.height = Math.round(w * b.h / b.w);
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#f1f5f9';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  drawBox(ctx, [quick.before, quick.after][i].img, b, 0, 0, cv.width, cv.height);
+  // 中心の目安（十字線）
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+  ctx.lineWidth = Math.max(1, w / 220);
+  ctx.setLineDash([w / 40, w / 60]);
+  ctx.shadowColor = 'rgba(0,0,0,0.6)';
+  ctx.shadowBlur = 2;
+  ctx.beginPath();
+  ctx.moveTo(cv.width / 2, 0); ctx.lineTo(cv.width / 2, cv.height);
+  ctx.moveTo(0, cv.height / 2); ctx.lineTo(cv.width, cv.height / 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// 中心を保ったまま、倍率 z（自動の枠に対する拡大率）にする
+function setZoom(i, z) {
+  const a = qbAuto[i], b = qbBoxes[i];
+  z = Math.min(ZOOM_MAX, Math.max(zoomMin(i), z));
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+  b.w = a.w / z; b.h = a.h / z;
+  b.x = cx - b.w / 2; b.y = cy - b.h / 2;
+  clampBox(i);
+  drawEditor(i);
+}
+
+QB_SLOTS.forEach((slot, i) => {
+  const cv = $(`qb-edit-${slot}`);
+  const range = $(`qb-zoom-${slot}`);
+  range.addEventListener('input', () => {
+    if (!qbBoxes) return;
+    const zmin = zoomMin(i);
+    setZoom(i, zmin * Math.pow(ZOOM_MAX / zmin, Number(range.value) / 100));
+  });
+  range.addEventListener('change', () => { if (qbBoxes) updateQuickPreview(); });
+
+  // 指（マウス）でドラッグ：写真を動かす。2本指はピンチで拡大・縮小
+  const pointers = new Map();
+  let pinch = null;
+  cv.addEventListener('pointerdown', (e) => {
+    if (!qbBoxes) return;
+    cv.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2) {
+      const [p1, p2] = [...pointers.values()];
+      pinch = { d: Math.hypot(p1.x - p2.x, p1.y - p2.y), z: qbAuto[i].w / qbBoxes[i].w };
+    }
+  });
+  cv.addEventListener('pointermove', (e) => {
+    const prev = pointers.get(e.pointerId);
+    if (!prev || !qbBoxes) return;
+    const cur = { x: e.clientX, y: e.clientY };
+    pointers.set(e.pointerId, cur);
+    if (pointers.size >= 2 && pinch) {
+      const [p1, p2] = [...pointers.values()];
+      const d = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+      if (pinch.d > 0) { setZoom(i, pinch.z * d / pinch.d); syncZoom(i); }
+      return;
+    }
+    const k = qbBoxes[i].w / cv.getBoundingClientRect().width;
+    qbBoxes[i].x -= (cur.x - prev.x) * k;
+    qbBoxes[i].y -= (cur.y - prev.y) * k;
+    clampBox(i);
+    drawEditor(i);
+  });
+  const end = (e) => {
+    if (!pointers.delete(e.pointerId)) return;
+    if (pointers.size < 2) pinch = null;
+    if (pointers.size === 0 && qbBoxes) updateQuickPreview();
+  };
+  cv.addEventListener('pointerup', end);
+  cv.addEventListener('pointercancel', end);
+  // パソコンはホイールで拡大・縮小
+  cv.addEventListener('wheel', (e) => {
+    if (!qbBoxes) return;
+    e.preventDefault();
+    setZoom(i, (qbAuto[i].w / qbBoxes[i].w) * (e.deltaY < 0 ? 1.08 : 1 / 1.08));
+    syncZoom(i);
+    clearTimeout(cv._wheelTimer);
+    cv._wheelTimer = setTimeout(updateQuickPreview, 250);
+  }, { passive: false });
+});
+
+document.querySelectorAll('[data-qb-reset]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (!qbBoxes) return;
+    const i = QB_SLOTS.indexOf(btn.dataset.qbReset);
+    qbBoxes[i] = { ...qbAuto[i] };
+    syncZoom(i);
+    drawEditor(i);
+    updateQuickPreview();
+  });
+});
+window.addEventListener('resize', () => { if (qbBoxes) QB_SLOTS.forEach((_, i) => drawEditor(i)); });
 
 $('qb-make').addEventListener('click', async () => {
   if (!quick.before || !quick.after) return;
@@ -1642,9 +1812,12 @@ $('qb-make').addEventListener('click', async () => {
   btn.disabled = true;
   $('qb-msg').textContent = $('qb-align').checked ? '人物を探しています…' : '';
   try {
-    qbCanvas = await buildQuickImage();
+    qbAuto = await computeQuickBoxes();
+    qbBoxes = qbAuto.map((b) => ({ ...b }));
     if ($('qb-msg').textContent === '人物を探しています…') $('qb-msg').textContent = '';
-    $('qb-preview').src = qbCanvas.toDataURL('image/jpeg', 0.85);
+    $('qb-adjust').classList.remove('hidden');
+    ['before', 'after'].forEach((slot, i) => { syncZoom(i); drawEditor(i); });
+    updateQuickPreview();
     $('qb-preview').classList.remove('hidden');
     $('qb-save').classList.remove('hidden');
   } catch (e) {
