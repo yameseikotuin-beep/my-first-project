@@ -38,10 +38,10 @@ export async function userExists(id: string): Promise<boolean> {
   return Boolean(data.user);
 }
 
-export async function login(page: Page, user: TestUser) {
+export async function login(page: Page, user: TestUser, password = PASSWORD) {
   await page.goto('/login');
   await page.getByLabel('メールアドレス').fill(user.email);
-  await page.getByLabel('パスワード').fill(PASSWORD);
+  await page.getByLabel('パスワード').fill(password);
   await page.getByRole('button', { name: 'ログイン' }).click();
   await expect(page).not.toHaveURL(/\/login/);
 }

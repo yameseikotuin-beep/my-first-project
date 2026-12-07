@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { Database } from './database.types';
 import { getSupabaseConfig } from '@/lib/env';
 
-// RLS を通らない管理用クライアント。用途はスタッフの招待と、それに伴う役割の設定だけに限定する。
+// RLS を通らない管理用クライアント。用途はスタッフのアカウント作成と、それに伴う役割の設定だけに限定する。
 // 呼び出す前に、必ず呼び出した人が管理者であることを確認すること。
 export function createAdminClient() {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;

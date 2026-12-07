@@ -4,44 +4,59 @@ import { revalidatePath } from 'next/cache';
 import { requireRole } from '@/lib/auth/session';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient, isAdminClientConfigured } from '@/lib/supabase/admin';
-import { getSiteUrl } from '@/lib/site-url';
 import { writeAudit } from '@/lib/audit';
 import { formValues, type FormState } from '@/lib/form-state';
 import { fieldErrorsOf, inviteSchema, memberUpdateSchema, uuidSchema } from '@/lib/validation/schemas';
 
-/** スタッフ・管理者の招待（招待メールから本人がパスワードを設定する） */
-export async function inviteMember(_prev: FormState, formData: FormData): Promise<FormState> {
+// 覚えやすく打ち間違えにくい文字だけを使う（0/O、1/l/I などは使わない）
+const PASSWORD_CHARS = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+function initialPassword(length = 12): string {
+  const bytes = crypto.getRandomValues(new Uint32Array(length));
+  return Array.from(bytes, (b) => PASSWORD_CHARS[b % PASSWORD_CHARS.length]).join('');
+}
+
+/**
+ * スタッフ・管理者のアカウントを作る。
+ * 招待メールは使わない（Supabase の無料のメール送信は、組織のメンバー以外には届かないため）。
+ * 最初のパスワードを1回だけ画面に表示し、本人はログイン後に「パスワード変更」で変える。
+ */
+export async function createMember(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireRole(['admin']);
   const values = formValues(formData, ['email', 'displayName', 'role']);
   const parsed = inviteSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { fieldErrors: fieldErrorsOf(parsed.error), values };
   if (!isAdminClientConfigured()) {
-    return { message: 'サーバーに SUPABASE_SERVICE_ROLE_KEY が設定されていないため、招待できません。', values };
+    return { message: 'サーバーに SUPABASE_SERVICE_ROLE_KEY が設定されていないため、アカウントを作れません。', values };
   }
 
+  const password = initialPassword();
   const admin = createAdminClient();
-  const { data, error } = await admin.auth.admin.inviteUserByEmail(parsed.data.email, {
-    data: { display_name: parsed.data.displayName },
-    redirectTo: `${getSiteUrl()}/auth/confirm`,
+  const { data, error } = await admin.auth.admin.createUser({
+    email: parsed.data.email,
+    password,
+    email_confirm: true,
+    user_metadata: { display_name: parsed.data.displayName, adult_confirmed: 'true' },
   });
   if (error || !data.user) {
     return {
       message:
         error?.code === 'email_exists'
-          ? 'このメールアドレスはすでに登録されています。役割の変更は一覧から行ってください。'
-          : '招待メールを送信できませんでした。',
+          ? 'このメールアドレスはすでに登録されています。役割の変更は下の一覧から行ってください。'
+          : 'アカウントを作れませんでした。もう一度お試しください。',
       values,
     };
   }
   // 新規登録時は必ず 'user' で作られるため、ここで役割を設定する（管理用クライアントのみが可能）
   const { error: roleError } = await admin.from('profiles').update({ role: parsed.data.role }).eq('id', data.user.id);
   if (roleError) {
-    return { message: '招待しましたが、役割を設定できませんでした。一覧から役割を設定してください。' };
+    return { message: 'アカウントは作りましたが、役割を設定できませんでした。下の一覧から役割を設定してください。' };
   }
   const supabase = await createClient();
-  await writeAudit(supabase, 'member.invite', { type: 'profiles', id: data.user.id }, { role: parsed.data.role });
+  await writeAudit(supabase, 'member.create', { type: 'profiles', id: data.user.id }, { role: parsed.data.role });
   revalidatePath('/admin/staff');
-  return { ok: true, message: `${parsed.data.email} に招待メールを送信しました。` };
+  // パスワードは画面に1回だけ表示する（保存もログへの記録もしない）
+  return { ok: true, message: 'created', values: { email: parsed.data.email, password } };
 }
 
 export async function updateMember(formData: FormData): Promise<void> {

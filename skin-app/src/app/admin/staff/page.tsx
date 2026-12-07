@@ -5,7 +5,8 @@ import { SubmitButton } from '@/components/ui/submit-button';
 import { requireRole } from '@/lib/auth/session';
 import { createClient } from '@/lib/supabase/server';
 import { roleLabels, type AppRole } from '@/lib/auth/roles';
-import { InviteForm } from '@/features/admin/invite-form';
+import { MemberCreateForm } from '@/features/admin/member-create-form';
+import { getSiteUrl } from '@/lib/site-url';
 import { updateMember } from '@/features/admin/actions';
 
 export const metadata: Metadata = { title: 'スタッフ・権限' };
@@ -26,13 +27,13 @@ export default async function AdminStaffPage({ searchParams }: PageProps<'/admin
 
   return (
     <div className="space-y-6">
-      <PageTitle lead="スタッフは招待メールから本人がパスワードを設定します。停止したアカウントはすぐにすべての画面・データにアクセスできなくなります。">
+      <PageTitle lead="スタッフのアカウントを作ると、最初のパスワードが表示されます。本人に伝え、ログイン後に自分のパスワードに変えてもらってください。停止したアカウントは、すぐにすべての画面・データにアクセスできなくなります。">
         スタッフ・権限
       </PageTitle>
 
       <Card>
-        <h2 className="mb-4 font-serif text-lg font-semibold">スタッフを招待する</h2>
-        <InviteForm />
+        <h2 className="mb-4 font-serif text-lg font-semibold">スタッフのアカウントを作る</h2>
+        <MemberCreateForm loginUrl={`${getSiteUrl()}/login`} />
       </Card>
 
       <nav aria-label="表示の切り替え" className="flex gap-2">
