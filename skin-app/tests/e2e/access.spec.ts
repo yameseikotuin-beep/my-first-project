@@ -78,3 +78,16 @@ test('スタッフは担当でない顧客とその来店を見られない', as
   await page.goto(visitUrl);
   await expect(page.getByRole('heading', { name: '来店の記録' })).toBeVisible();
 });
+
+test('スタッフ・管理者のメニューから「美容整体 日計表」を新しいタブで開ける', async ({ page }) => {
+  const url = 'https://biyou-seitai-nikkeihyo.yameseikotuin.chatgpt.site/';
+  for (const [who, path] of [[staffA, '/staff'], [admin, '/admin']] as const) {
+    await login(page, who);
+    await page.goto(path);
+    const link = page.getByRole('link', { name: /美容整体 日計表/ }).first();
+    await expect(link, path).toHaveAttribute('href', url);
+    await expect(link, path).toHaveAttribute('target', '_blank');
+    await expect(link, path).toHaveAttribute('rel', /noopener/);
+    await logout(page);
+  }
+});

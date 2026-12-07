@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { LinkPending } from './ui/link-pending';
 import { usePathname } from 'next/navigation';
 
-export type NavItem = { href: string; label: string; icon?: string; exact?: boolean };
+/** external：アプリの外のページ。新しいタブで開く */
+export type NavItem = { href: string; label: string; icon?: string; exact?: boolean; external?: boolean };
 
 function isActive(pathname: string, item: NavItem) {
   return item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -53,6 +54,23 @@ export function NavLinks({ items, variant }: { items: NavItem[]; variant: 'tabs'
       <ul className={variant === 'side' ? 'space-y-1' : 'flex gap-1 overflow-x-auto px-2 py-1'}>
         {items.map((item) => {
           const active = isActive(pathname, item);
+          if (item.external) {
+            return (
+              <li key={item.href} className="shrink-0">
+                <a
+                  href={item.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex min-h-11 items-center gap-2 rounded-full px-4 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink active:bg-sage-soft"
+                >
+                  {item.icon ? <span aria-hidden>{item.icon}</span> : null}
+                  {item.label}
+                  <span aria-hidden className="text-xs">↗</span>
+                  <span className="sr-only">（新しいタブで開きます）</span>
+                </a>
+              </li>
+            );
+          }
           return (
             <li key={item.href} className="shrink-0">
               <Link

@@ -8,6 +8,7 @@ const nav = [
   { href: '/admin/customers', label: '全顧客', icon: '☰' },
   { href: '/admin/menus', label: 'メニュー・料金', icon: '¥' },
   { href: '/admin/audit-logs', label: '監査ログ', icon: '✎' },
+  { href: 'https://biyou-seitai-nikkeihyo.yameseikotuin.chatgpt.site/', label: '美容整体 日計表', icon: '▦', external: true },
   { href: '/staff', label: 'サロン業務へ', icon: '→' },
 ];
 
