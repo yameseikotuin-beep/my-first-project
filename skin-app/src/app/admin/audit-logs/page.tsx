@@ -23,6 +23,7 @@ const actionLabels: Record<string, string> = {
   'consent.update': '同意の撤回',
   'profile.update': '役割・状態の変更',
   'member.invite': 'スタッフの招待',
+  'member.create': 'スタッフのアカウント作成',
 };
 
 export default async function AuditLogsPage({ searchParams }: PageProps<'/admin/audit-logs'>) {

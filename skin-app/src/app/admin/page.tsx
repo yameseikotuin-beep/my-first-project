@@ -50,7 +50,7 @@ export default async function AdminHome() {
     <div className="space-y-6">
       <PageTitle>管理トップ</PageTitle>
       {!isAdminClientConfigured() ? (
-        <Notice tone="warning" title="スタッフの招待が使えません">
+        <Notice tone="warning" title="スタッフのアカウントを作れません">
           サーバーの環境変数 SUPABASE_SERVICE_ROLE_KEY が設定されていません。
         </Notice>
       ) : null}

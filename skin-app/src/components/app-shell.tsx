@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Brand, LegalFooter } from '@/components/brand';
 import { NavLinks, type NavItem } from '@/components/nav-links';
 import { logout } from '@/app/(auth)/actions';
@@ -23,6 +24,12 @@ export function AppShell({ children, nav, displayName, role, homeHref, layout }:
             <span className="hidden text-ink-muted sm:inline">
               {displayName || '（表示名なし）'}・{roleLabels[role]}
             </span>
+            <Link
+              href="/update-password"
+              className="flex min-h-11 items-center rounded-full px-3 text-sage-strong transition-colors hover:bg-sage-soft active:bg-sage-soft"
+            >
+              パスワード変更
+            </Link>
             <form action={logout}>
               <button type="submit" className="min-h-11 rounded-full px-3 text-sage-strong transition-colors hover:bg-sage-soft active:bg-sage-soft active:scale-[0.97]">
                 ログアウト

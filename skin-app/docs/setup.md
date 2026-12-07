@@ -35,7 +35,7 @@ Supabase CLI を使っている場合は `supabase db push` でも適用でき�
 
 #### メールのテンプレート
 
-スタッフの招待とパスワード再設定はサーバー側で確認するため、Authentication → Emails のテンプレートのリンクを次のように変更してください（本文は日本語に書き換えてください）。
+パスワード再設定などのリンクはサーバー側で確認するため、Authentication → Emails のテンプレートのリンクを次のように変更してください（本文は日本語に書き換えてください）。
 
 | テンプレート | リンク |
 | --- | --- |
@@ -56,7 +56,7 @@ set role = 'admin'
 where id = (select id from auth.users where email = 'admin@example.com');
 ```
 
-3. 2人目以降のスタッフ・管理者は、アプリの「管理メニュー → スタッフ・権限」から招待する
+3. 2人目以降のスタッフ・管理者は、アプリの「管理メニュー → スタッフ・権限」でアカウントを作る。最初のパスワードが1回だけ表示されるので本人に伝え、本人はログイン後に右上の「パスワード変更」で変える（Supabase の無料のメール送信は組織のメンバー以外に届かないため、招待メールは使わない）
 
 > 管理者・スタッフの業務アカウントは、セルフ撮影（一般ユーザー向けの機能）を使えません。個人として使う場合は別のアカウントを作ってください。
 
@@ -81,7 +81,7 @@ npm run dev                  # http://localhost:3000
 | `ANTHROPIC_API_KEY` | AI の説明文に必要 | Claude API のキー（**サーバーだけ**）。未設定なら AI を使わない仮の説明文で動く |
 | `ANTHROPIC_MODEL` | 任意 | 既定 `claude-opus-5-5` |
 | `AI_DAILY_LIMIT_USER` / `AI_DAILY_LIMIT_STAFF` | 任意 | 1日あたりの AI 利用回数の上限（既定 10 / 100） |
-| `SUPABASE_SERVICE_ROLE_KEY` | スタッフ招待に必要 | **サーバーだけ**に設定する。`NEXT_PUBLIC_` を付けない |
+| `SUPABASE_SERVICE_ROLE_KEY` | スタッフのアカウント作成に必要 | Supabase の秘密鍵（`sb_secret_…`、または従来の service_role key）。**サーバーだけ**に設定し、Vercel では種類を「秘密」にする。`NEXT_PUBLIC_` を付けない |
 
 Supabase の値が未設定の場合、ログインが必要な画面は「初期設定が必要です」の画面に移動します。
 

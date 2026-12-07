@@ -15,7 +15,9 @@ value() { printf '%s\n' "$STATUS" | sed -n "s/^$1=\"\{0,1\}\([^\"]*\)\"\{0,1\}$/
 
 export E2E_SUPABASE_URL="$(value API_URL)"
 export E2E_SUPABASE_ANON_KEY="$(value ANON_KEY)"
-export E2E_SUPABASE_SERVICE_ROLE_KEY="$(value SERVICE_ROLE_KEY)"
+# 本番と同じ新しい形式の秘密鍵（sb_secret_...）を使う。古い CLI では従来の service_role キーを使う
+export E2E_SUPABASE_SERVICE_ROLE_KEY="$(value SECRET_KEY)"
+[ -n "$E2E_SUPABASE_SERVICE_ROLE_KEY" ] || export E2E_SUPABASE_SERVICE_ROLE_KEY="$(value SERVICE_ROLE_KEY)"
 
 if [ ! -f .next/BUILD_ID ]; then
   echo "本番ビルドがありません。先に 'npm run build' を実行してください。" >&2
