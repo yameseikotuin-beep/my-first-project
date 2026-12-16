@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adminBookingSchema, businessHourSchema, customerSchema, normalizePhone, publicBookingSchema, serviceSchema } from '@/lib/validation/schemas';
+import { adminBookingSchema, businessHourSchema, customerSchema, normalizePhone, publicBookingSchema, serviceSchema, settingsSchema } from '@/lib/validation/schemas';
 
 describe('お客様情報の検証', () => {
   it('電話番号を数字だけにする（全角・ハイフン・空白を許容）', () => {
@@ -77,5 +77,15 @@ describe('管理画面の入力の検証', () => {
     expect(businessHourSchema.safeParse({ weekday: 1, openTime: '09:00', closeTime: '08:00' }).success).toBe(false);
     expect(businessHourSchema.safeParse({ weekday: 1, openTime: '09:00', closeTime: '20:00', lastStartTime: '21:00' }).success).toBe(false);
     expect(businessHourSchema.safeParse({ weekday: 0, isClosed: 'on' }).success).toBe(true);
+  });
+});
+
+describe('予約受付の設定', () => {
+  const base = { shopName: '整骨院', slotIntervalMinutes: '15', bookingWindowDays: '60', minLeadMinutes: '60', maxActiveBookingsPerPhone: '3' };
+  it('WEB予約を受け付ける最初の日：空欄なら制限なし（null）、日付なら保存する', () => {
+    expect(settingsSchema.parse(base).bookingStartDate).toBeNull();
+    expect(settingsSchema.parse({ ...base, bookingStartDate: '' }).bookingStartDate).toBeNull();
+    expect(settingsSchema.parse({ ...base, bookingStartDate: '2027-01-25' }).bookingStartDate).toBe('2027-01-25');
+    expect(settingsSchema.safeParse({ ...base, bookingStartDate: '2027-02-30' }).success).toBe(false);
   });
 });

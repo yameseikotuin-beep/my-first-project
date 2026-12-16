@@ -317,6 +317,7 @@ export async function saveSettings(_prev: FormState, formData: FormData): Promis
       booking_window_days: v.bookingWindowDays,
       min_lead_minutes: v.minLeadMinutes,
       max_active_bookings_per_phone: v.maxActiveBookingsPerPhone,
+      booking_start_date: v.bookingStartDate,
       notify_emails: v.notifyEmails,
     })
     .eq('id', 1);

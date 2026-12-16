@@ -258,3 +258,23 @@ test('メールを送れなくても予約は確定し、完了画面を表示�
   await expect(page.getByText('確認メールをお送りしました')).toHaveCount(0);
   expect(await sql(`select 1 from public.bookings where customer_name = '送信 失敗' and status = 'confirmed'`)).toHaveLength(1);
 });
+
+test('受付開始日より前の日付は WEB 予約で選べず、予約画面に案内が出る', async ({ page }) => {
+  const monday = await testMonday();
+  const start = addDaysStr(monday, 7);
+  await sql('update public.app_settings set booking_start_date = $1', [start]);
+  await page.goto('/');
+  const [sy] = start.split('-');
+  await expect(page.getByText(`${sy}年${dayLabel(start)}以降のご予約を受け付けています`)).toBeVisible();
+  await page.getByRole('link', { name: /肩こり整体/ }).click();
+  // カレンダーは受付開始日の月から表示される
+  const [y, m] = start.split('-').map(Number);
+  await expect(page.getByRole('heading', { name: `${y}年${m}月` })).toBeVisible();
+  await expect(page.getByRole('link', { name: dayLabel(start), exact: true })).toBeVisible();
+  // 受付開始日より前の日は、URL で直接指定しても空き時間が出ない
+  await page.goto(`/book/${await serviceId('肩こり整体')}?date=${monday}`);
+  await expect(page.getByText('この日は予約できる時間がありません')).toBeVisible();
+  await page.goto(`/book/${await serviceId('肩こり整体')}?date=${start}`);
+  await expect(page.getByRole('link', { name: '10:00', exact: true })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+});

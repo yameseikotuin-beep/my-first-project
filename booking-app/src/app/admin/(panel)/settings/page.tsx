@@ -29,6 +29,13 @@ export default async function SettingsPage() {
           </SelectField>
           <TextField label="受付可能な期間（日）" name="bookingWindowDays" type="number" inputMode="numeric" min={0} max={365} required defaultValue={s.booking_window_days} hint="今日から何日先まで予約を受け付けるか。" />
           <TextField label="受付締切（開始の何分前まで）" name="minLeadMinutes" type="number" inputMode="numeric" min={0} max={10080} required defaultValue={s.min_lead_minutes} hint="例：60 なら、開始1時間前までWEB予約できます。" />
+          <TextField
+            label="WEB予約を受け付ける最初の日"
+            name="bookingStartDate"
+            type="date"
+            defaultValue={s.booking_start_date ?? ''}
+            hint="この日より前の日付は、WEB予約で選べません（管理画面からの登録はできます）。空欄なら制限なし。"
+          />
           <TextField label="1つの電話番号で持てる今後の予約数" name="maxActiveBookingsPerPhone" type="number" inputMode="numeric" min={1} max={20} required defaultValue={s.max_active_bookings_per_phone} hint="WEB予約のいたずら対策。管理画面からの登録には適用されません。" />
         </div>
         <fieldset className="space-y-3 border-t border-line pt-4">

@@ -250,4 +250,29 @@ select tests.ok((select customer_email = 'taro.yamada@example.jp' from public.bo
 select tests.ok((select customer_email = '' from public.bookings where customer_name = 'メール 無し'),
   'メールアドレスなしの予約は空欄で保存される');
 
+-- 受付開始日（この日より前の日付は WEB 予約で選べない。管理画面からの登録は対象外）
+reset role;
+delete from public.bookings;
+update public.app_settings set booking_start_date = tests.monday() + 7, booking_window_days = 60, min_lead_minutes = 0;
+set local role anon;
+select tests.ok(cardinality(tests.slots('肩こり整体', tests.monday())) = 0, '受付開始日より前の日は空き時間がない');
+select tests.ok(cardinality(tests.slots('肩こり整体', tests.monday() + 7)) > 0, '受付開始日からは空き時間がある');
+select tests.ok(
+  (select not is_open from public.get_public_open_days(tests.monday(), tests.monday() + 7) where day = tests.monday())
+  and (select is_open from public.get_public_open_days(tests.monday(), tests.monday() + 7) where day = tests.monday() + 7),
+  'カレンダーでは受付開始日より前の日が選べない');
+select tests.throws(
+  $$select * from public.create_booking(tests.svc('肩こり整体'), tests.at(tests.monday(), '10:00'), '山田', '09030000009', '', 'a@example.com')$$,
+  'BEFORE_START', '受付開始日より前の日付は WEB 予約できない');
+select tests.ok((select booking_start_date = tests.monday() + 7 from public.get_public_info()), '予約画面に受付開始日を返す');
+reset role;
+select tests.login('00000000-0000-0000-0000-00000000000a');
+set local role authenticated;
+select tests.ok(public.admin_save_booking(null, tests.svc('肩こり整体'), tests.at(tests.monday(), '10:00'), '電話 予約', '0312345678', '') is not null,
+  '管理画面からは受付開始日より前の日付も登録できる');
+reset role;
+update public.app_settings set booking_start_date = null;
+set local role anon;
+select tests.ok(cardinality(tests.slots('肩こり整体', tests.monday())) > 0, '受付開始日を空欄にすると制限がなくなる');
+
 rollback;

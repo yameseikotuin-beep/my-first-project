@@ -39,7 +39,7 @@ export async function resetData() {
              delete from public.services where name like 'E2E%';
              delete from public.practitioners;
              update public.app_settings set use_practitioners = false, slot_interval_minutes = 15, min_lead_minutes = 0,
-                    booking_window_days = 60, max_active_bookings_per_phone = 3, notify_emails = '{}';`);
+                    booking_window_days = 60, max_active_bookings_per_phone = 3, notify_emails = '{}', booking_start_date = null;`);
   await fault('none');
   clearMails();
 }

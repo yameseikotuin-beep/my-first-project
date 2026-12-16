@@ -10,6 +10,7 @@ const SLOT_REASONS: Record<string, string> = {
   BREAK: '受付停止時間（昼休みなど）にかかっています。',
   TOO_SOON: '受付の締切時刻を過ぎています。',
   TOO_FAR: '受付可能な期間より先の日付です。',
+  BEFORE_START: 'WEB予約の受付開始日より前の日付です。',
   INVALID_TIME: '選択できない時刻です。',
   NO_RESOURCE: 'ほかのご予約で埋まりました。',
   CONFLICT: 'ほかのご予約で埋まりました。',

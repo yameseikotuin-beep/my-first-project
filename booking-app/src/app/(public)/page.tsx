@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { getPublicInfo, getPublicServices } from '@/lib/public-data';
 import { StepBar } from '@/features/booking/steps';
 import { Notice } from '@/components/ui/notice';
-import { formatPrice } from '@/lib/time';
+import { formatDate, formatPrice } from '@/lib/time';
 
 // 手順1：メニュー選択
 export default async function MenuPage() {
@@ -18,6 +18,13 @@ export default async function MenuPage() {
   return (
     <>
       <StepBar current={1} />
+      {info.booking_start_date && info.booking_start_date > info.today ? (
+        <div className="mb-4">
+          <Notice title={`${formatDate(info.booking_start_date, true)}以降のご予約を受け付けています`}>
+            それより前の日付は、WEBではご予約いただけません。
+          </Notice>
+        </div>
+      ) : null}
       <h1 className="mb-3 text-xl font-bold">メニューを選んでください</h1>
       {services.length === 0 ? (
         <Notice>現在、WEBで予約できるメニューはありません。</Notice>

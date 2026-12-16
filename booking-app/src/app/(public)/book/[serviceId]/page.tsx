@@ -21,9 +21,11 @@ export default async function DatePage({ params, searchParams }: PageProps<'/boo
   const today = info.today;
   const lastDay = addDays(today, info.booking_window_days);
   const selected = typeof sp.date === 'string' && isDateString(sp.date) ? sp.date : null;
-  const firstMonth = today.slice(0, 7);
+  // 受付開始日が先なら、カレンダーはその月から表示する
+  const firstDay = info.booking_start_date && info.booking_start_date > today ? info.booking_start_date : today;
+  const firstMonth = firstDay.slice(0, 7);
   const lastMonth = lastDay.slice(0, 7);
-  let month = typeof sp.month === 'string' && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month : (selected ?? today).slice(0, 7);
+  let month = typeof sp.month === 'string' && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month : (selected ?? firstDay).slice(0, 7);
   if (month < firstMonth) month = firstMonth;
   if (month > lastMonth) month = lastMonth;
 
