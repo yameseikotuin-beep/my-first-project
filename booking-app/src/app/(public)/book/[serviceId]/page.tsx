@@ -5,109 +5,151 @@ import { getAvailableSlots, getOpenDays, getPublicInfo, getPublicService } from 
 import { Selection, StepBar } from '@/features/booking/steps';
 import { Notice } from '@/components/ui/notice';
 import { LinkButton } from '@/components/ui/button';
-import { addDays, addMonths, isDateString, jstTime, monthGrid, WEEKDAY_LABELS, formatDate } from '@/lib/time';
+import { addDays, formatDate, isDateString, jstTime, weekdayOf, WEEKDAY_LABELS } from '@/lib/time';
 import { uuidSchema } from '@/lib/validation/schemas';
 
 export const metadata: Metadata = { title: '日時の選択' };
 
-// 手順2・3：日付の選択と予約可能な時間の表示
-export default async function DatePage({ params, searchParams }: PageProps<'/book/[serviceId]'>) {
+const DAYS_PER_WEEK = 7;
+
+// 手順2・3：日付と時間を同時に選ぶ（1週間分の日付×時間の表。前の週・次の週で移動する）
+export default async function DateTimePage({ params, searchParams }: PageProps<'/book/[serviceId]'>) {
   const { serviceId } = await params;
   const sp = await searchParams;
   if (!uuidSchema.safeParse(serviceId).success) notFound();
   const [info, service] = await Promise.all([getPublicInfo(), getPublicService(serviceId)]);
   if (!info || !service) notFound();
 
+  // 選べる期間：今日（受付開始日が先ならその日）から、受付可能な期間の最終日まで
   const today = info.today;
-  const lastDay = addDays(today, info.booking_window_days);
-  const selected = typeof sp.date === 'string' && isDateString(sp.date) ? sp.date : null;
-  // 受付開始日が先なら、カレンダーはその月から表示する
   const firstDay = info.booking_start_date && info.booking_start_date > today ? info.booking_start_date : today;
-  const firstMonth = firstDay.slice(0, 7);
-  const lastMonth = lastDay.slice(0, 7);
-  let month = typeof sp.month === 'string' && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month : (selected ?? firstDay).slice(0, 7);
-  if (month < firstMonth) month = firstMonth;
-  if (month > lastMonth) month = lastMonth;
+  const lastDay = addDays(today, info.booking_window_days);
 
-  const weeks = monthGrid(month);
-  const [openDays, slots] = await Promise.all([
-    getOpenDays(`${month}-01`, addDays(addMonths(month, 1) + '-01', -1)),
-    selected ? getAvailableSlots(serviceId, selected) : Promise.resolve([]),
+  // 表示する週の初日（?week= か、以前の ?date= で指定できる）
+  const requested = [sp.week, sp.date].find((v): v is string => typeof v === 'string' && isDateString(v));
+  let weekStart = requested ?? firstDay;
+  if (weekStart > lastDay) weekStart = addDays(lastDay, -(DAYS_PER_WEEK - 1));
+  if (weekStart < firstDay) weekStart = firstDay;
+  const days = Array.from({ length: DAYS_PER_WEEK }, (_, i) => addDays(weekStart, i));
+  const weekEnd = days[DAYS_PER_WEEK - 1];
+
+  const [openDays, slotsByDay] = await Promise.all([
+    getOpenDays(weekStart, weekEnd),
+    Promise.all(days.map((d) => getAvailableSlots(serviceId, d))),
   ]);
+
+  // 行（時刻）：この週のどこかで予約できる開始時刻
+  const available = new Map<string, Map<string, string>>(); // 日付 → (時刻 → 開始日時)
+  const times = new Set<string>();
+  days.forEach((d, i) => {
+    const byTime = new Map<string, string>();
+    for (const s of slotsByDay[i]) {
+      const t = jstTime(s.start_at);
+      byTime.set(t, s.start_at);
+      times.add(t);
+    }
+    available.set(d, byTime);
+  });
+  const rows = [...times].sort();
+
   const base = `/book/${serviceId}`;
-  const [y, m] = month.split('-').map(Number);
+  const prevWeek = weekStart > firstDay ? (addDays(weekStart, -DAYS_PER_WEEK) < firstDay ? firstDay : addDays(weekStart, -DAYS_PER_WEEK)) : null;
+  const nextWeek = addDays(weekStart, DAYS_PER_WEEK) <= lastDay ? addDays(weekStart, DAYS_PER_WEEK) : null;
+  const short = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+
+  const weekNav = (position: 'top' | 'bottom') => (
+    <nav aria-label={position === 'top' ? '週の移動' : '週の移動（下）'} className="flex items-center justify-between gap-2">
+      {prevWeek ? (
+        <Link href={`${base}?week=${prevWeek}`} className="flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-primary">
+          ‹ 前の週
+        </Link>
+      ) : (
+        <span className="flex min-h-11 items-center rounded-lg border border-line px-3 text-ink-muted/50" aria-hidden>
+          ‹ 前の週
+        </span>
+      )}
+      <span className="text-sm font-bold">
+        {short(weekStart)}({WEEKDAY_LABELS[weekdayOf(weekStart)]})〜{short(weekEnd)}({WEEKDAY_LABELS[weekdayOf(weekEnd)]})
+      </span>
+      {nextWeek ? (
+        <Link href={`${base}?week=${nextWeek}`} className="flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-primary">
+          次の週 ›
+        </Link>
+      ) : (
+        <span className="flex min-h-11 items-center rounded-lg border border-line px-3 text-ink-muted/50" aria-hidden>
+          次の週 ›
+        </span>
+      )}
+    </nav>
+  );
 
   return (
     <>
       <StepBar current={2} />
-      <Selection service={service} date={selected ?? undefined} />
-      <h1 className="mb-3 text-xl font-bold">日付を選んでください</h1>
+      <Selection service={service} />
+      <h1 className="mb-1 text-xl font-bold">日時を選んでください</h1>
+      <p className="mb-3 text-sm text-ink-muted">
+        ◯ の日時を押すと、お客様情報の入力に進みます（施術時間 {service.duration_minutes}分）。
+      </p>
 
-      <section aria-label={`${y}年${m}月のカレンダー`} className="rounded-xl border border-line bg-surface p-3">
-        <div className="mb-2 flex items-center justify-between">
-          {month > firstMonth ? (
-            <Link href={`${base}?month=${addMonths(month, -1)}`} className="min-h-10 rounded-lg px-3 py-2 text-primary">
-              ‹ 前の月
-            </Link>
-          ) : (
-            <span />
-          )}
-          <h2 className="font-bold">
-            {y}年{m}月
-          </h2>
-          {month < lastMonth ? (
-            <Link href={`${base}?month=${addMonths(month, 1)}`} className="min-h-10 rounded-lg px-3 py-2 text-primary">
-              次の月 ›
-            </Link>
-          ) : (
-            <span />
-          )}
-        </div>
-        <table className="w-full table-fixed border-separate border-spacing-1 text-center">
+      <div className="mb-2">{weekNav('top')}</div>
+
+      {rows.length === 0 ? (
+        <Notice>この週は予約できる日時がありません。{nextWeek ? '「次の週」をご覧ください。' : ''}</Notice>
+      ) : (
+        <table className="w-full table-fixed border-collapse text-center" aria-label={`${formatDate(weekStart)}〜${formatDate(weekEnd)}の空き状況`}>
           <thead>
             <tr>
-              {[1, 2, 3, 4, 5, 6, 0].map((w) => (
-                <th
-                  key={w}
-                  scope="col"
-                  className={`text-xs font-medium ${w === 0 ? 'text-danger' : w === 6 ? 'text-primary' : 'text-ink-muted'}`}
-                >
-                  {WEEKDAY_LABELS[w]}
-                </th>
-              ))}
+              <th scope="col" className="sticky top-0 z-10 w-12 border border-line bg-surface-muted text-xs font-medium">
+                <span className="sr-only">開始時刻</span>
+              </th>
+              {days.map((d) => {
+                const w = weekdayOf(d);
+                const open = openDays.get(d) === true;
+                return (
+                  <th
+                    key={d}
+                    scope="col"
+                    className={`sticky top-0 z-10 border border-line px-0 py-1 text-xs font-bold leading-tight ${
+                      open ? 'bg-surface-muted' : 'bg-surface-muted text-ink-muted'
+                    } ${w === 0 ? 'text-danger' : w === 6 ? 'text-primary' : ''}`}
+                  >
+                    <span className="block">{short(d)}</span>
+                    <span className="block">({WEEKDAY_LABELS[w]})</span>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
-            {weeks.map((week, i) => (
-              <tr key={i}>
-                {week.map((day, j) => {
-                  if (!day) return <td key={j} />;
-                  const open = openDays.get(day) === true;
-                  const isSelected = day === selected;
-                  const label = `${formatDate(day)}${open ? '' : '（予約不可）'}`;
-                  return (
-                    <td key={day}>
-                      {open ? (
+            {rows.map((t) => (
+              <tr key={t}>
+                <th scope="row" className="border border-line bg-surface-muted text-xs font-medium tabular-nums">
+                  {t}
+                </th>
+                {days.map((d) => {
+                  const startAt = available.get(d)?.get(t);
+                  const open = openDays.get(d) === true;
+                  if (startAt) {
+                    return (
+                      <td key={d} className="border border-line p-0">
                         <Link
-                          href={`${base}?date=${day}#slots`}
-                          aria-label={label}
-                          aria-current={isSelected ? 'date' : undefined}
-                          className={`flex h-11 items-center justify-center rounded-lg text-base font-medium ${
-                            isSelected
-                              ? 'bg-primary text-white'
-                              : 'border border-primary/40 bg-primary-soft text-primary-strong hover:border-primary'
-                          }`}
+                          href={`${base}/confirm?start=${encodeURIComponent(startAt)}`}
+                          aria-label={`${formatDate(d)} ${t}`}
+                          className="flex h-11 items-center justify-center bg-surface text-lg font-bold text-primary hover:bg-primary-soft active:bg-primary-soft"
                         >
-                          {Number(day.slice(8))}
+                          ◯
                         </Link>
-                      ) : (
-                        <span
-                          aria-label={label}
-                          className="flex h-11 items-center justify-center rounded-lg text-base text-ink-muted/50"
-                        >
-                          {Number(day.slice(8))}
-                        </span>
-                      )}
+                      </td>
+                    );
+                  }
+                  return (
+                    <td
+                      key={d}
+                      aria-label={`${formatDate(d)} ${t} ${open ? '予約できません' : '休業日または受付期間外'}`}
+                      className="h-11 border border-line bg-surface-muted/60 text-sm text-ink-muted/70"
+                    >
+                      {open ? '×' : '－'}
                     </td>
                   );
                 })}
@@ -115,31 +157,11 @@ export default async function DatePage({ params, searchParams }: PageProps<'/boo
             ))}
           </tbody>
         </table>
-        <p className="mt-2 text-xs text-ink-muted">色の付いた日を選べます。灰色の日は休業日または受付期間外です。</p>
-      </section>
+      )}
 
-      {selected ? (
-        <section id="slots" className="mt-5 scroll-mt-4">
-          <h2 className="mb-3 text-lg font-bold">{formatDate(selected)}の空き時間</h2>
-          {slots.length === 0 ? (
-            <Notice>この日は予約できる時間がありません。別の日を選んでください。</Notice>
-          ) : (
-            <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-              {slots.map((s) => (
-                <li key={s.start_at}>
-                  <Link
-                    href={`${base}/confirm?start=${encodeURIComponent(s.start_at)}`}
-                    className="flex h-12 items-center justify-center rounded-lg border border-primary/50 bg-surface text-base font-bold text-primary-strong hover:bg-primary-soft active:bg-primary-soft"
-                  >
-                    {jstTime(s.start_at)}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="mt-2 text-sm text-ink-muted">表示は開始時刻です（施術時間 {service.duration_minutes}分）。</p>
-        </section>
-      ) : null}
+      <p className="mt-2 text-xs text-ink-muted">◯：予約できます　×：予約できません　－：休業日・受付期間外</p>
+
+      {rows.length > 0 ? <div className="mt-3">{weekNav('bottom')}</div> : null}
 
       <div className="mt-6">
         <LinkButton href="/" variant="secondary" className="w-full">

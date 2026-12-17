@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addDaysStr, capturedMails, clearMails, dayLabel, expectNoHorizontalOverflow, fault, resetData, serviceId, sql, sqlAsAnon, testMonday } from './helpers';
+import { addDaysStr, capturedMails, clearMails, dayLabel, dayLinks, expectNoHorizontalOverflow, fault, resetData, serviceId, slotLink, sql, sqlAsAnon, testMonday } from './helpers';
 
 // お客様向け予約画面（スマートフォンの画面サイズで操作する）
 
@@ -7,13 +7,11 @@ test.beforeEach(async () => {
   await resetData();
 });
 
-function monthOf(date: string) {
-  return date.slice(0, 7);
-}
 
+/** 予約画面の日付×時間の表を、指定した日が先頭の列になるように開く */
 async function openSlots(page: Page, service: string, date: string) {
-  await page.goto(`/book/${await serviceId(service)}?date=${date}`);
-  await expect(page.getByRole('heading', { name: /の空き時間/ })).toBeVisible();
+  await page.goto(`/book/${await serviceId(service)}?week=${date}`);
+  await expect(page.getByRole('heading', { name: '日時を選んでください' })).toBeVisible();
 }
 
 async function fillCustomer(page: Page, name = '山田 太郎', phone = '090-1234-5678', email = 'customer@example.com') {
@@ -31,7 +29,7 @@ test('メニュー一覧が表示され、メニューを選んで日付選択�
   await expect(page.getByText('テスト整骨院')).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await page.getByRole('link', { name: /肩こり整体/ }).click();
-  await expect(page.getByRole('heading', { name: '日付を選んでください' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '日時を選んでください' })).toBeVisible();
   await expect(page.getByText('肩こり整体（40分・4,400円）')).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
@@ -43,48 +41,71 @@ test('受付停止したメニューは表示されない', async ({ page }) => 
   await expect(page.getByRole('link', { name: /姿勢改善整体/ })).toHaveCount(0);
 });
 
-test('カレンダー：定休日（日曜）と臨時休業日は選べない', async ({ page }) => {
+test('日時の表：定休日（日曜）と臨時休業日は「－」で選べない', async ({ page }) => {
   const monday = await testMonday();
   const tuesday = addDaysStr(monday, 1);
   const sunday = addDaysStr(monday, -1);
   await sql(`insert into public.business_date_overrides (business_date, is_closed) values ($1, true)`, [tuesday]);
-  for (const month of new Set([monthOf(monday), monthOf(tuesday), monthOf(sunday)])) {
-    await page.goto(`/book/${await serviceId('肩こり整体')}?month=${month}`);
-    if (monthOf(monday) === month) await expect(page.getByRole('link', { name: dayLabel(monday), exact: true })).toBeVisible();
-    if (monthOf(tuesday) === month) {
-      await expect(page.getByLabel(`${dayLabel(tuesday)}（予約不可）`, { exact: true })).toBeVisible();
-      await expect(page.getByRole('link', { name: dayLabel(tuesday), exact: true })).toHaveCount(0);
-    }
-    if (monthOf(sunday) === month) {
-      await expect(page.getByLabel(`${dayLabel(sunday)}（予約不可）`, { exact: true })).toBeVisible();
-      await expect(page.getByRole('link', { name: dayLabel(sunday), exact: true })).toHaveCount(0);
-    }
-    await expectNoHorizontalOverflow(page);
+  await openSlots(page, '肩こり整体', sunday);
+  await expect(slotLink(page, monday, '10:00')).toBeVisible();
+  await expect(dayLinks(page, sunday)).toHaveCount(0);
+  await expect(dayLinks(page, tuesday)).toHaveCount(0);
+  await expect(page.getByRole('cell', { name: `${dayLabel(sunday)} 10:00 休業日または受付期間外` })).toHaveText('－');
+  await expect(page.getByRole('cell', { name: `${dayLabel(tuesday)} 10:00 休業日または受付期間外` })).toHaveText('－');
+  await expectNoHorizontalOverflow(page);
+});
+
+test('日時の表：1週間分を表示し、前の週・次の週で移動できる', async ({ page }) => {
+  const monday = await testMonday();
+  const next = addDaysStr(monday, 7);
+  await openSlots(page, '肩こり整体', monday);
+  // 7日分の列
+  for (let i = 0; i < 7; i++) {
+    const d = addDaysStr(monday, i);
+    const [, mm, dd] = d.split('-').map(Number);
+    await expect(page.getByRole('columnheader', { name: new RegExp(`^${mm}/${dd}`) })).toBeVisible();
   }
+  await expect(page.getByRole('columnheader', { name: new RegExp(`^${Number(next.slice(5, 7))}/${Number(next.slice(8))}`) })).toHaveCount(0);
+  await page.getByRole('link', { name: '次の週 ›' }).first().click();
+  await expect(page).toHaveURL(new RegExp(`week=${next}$`));
+  await expect(slotLink(page, next, '10:00')).toBeVisible();
+  await expect(slotLink(page, monday, '10:00')).toHaveCount(0);
+  await page.getByRole('link', { name: '‹ 前の週' }).first().click();
+  await expect(page).toHaveURL(new RegExp(`week=${monday}$`));
+  await expect(slotLink(page, monday, '10:00')).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+});
+
+test('日時の表：今日より前の週には戻れない', async ({ page }) => {
+  await page.goto(`/book/${await serviceId('肩こり整体')}`);
+  await expect(page.getByRole('heading', { name: '日時を選んでください' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '‹ 前の週' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '次の週 ›' }).first()).toBeVisible();
 });
 
 test('空き時間：営業時間・昼休み・最終受付・施術時間が反映される', async ({ page }) => {
   const monday = await testMonday();
   await openSlots(page, '肩こり整体', monday);
-  const slots = page.locator('#slots li');
-  await expect(slots.first()).toHaveText('09:00');
-  await expect(slots.last()).toHaveText('19:00');
-  await expect(page.getByRole('link', { name: '11:15', exact: true })).toBeVisible(); // 11:15〜11:55
-  await expect(page.getByRole('link', { name: '11:30', exact: true })).toHaveCount(0); // 昼休みにかかる
-  await expect(page.getByRole('link', { name: '12:30', exact: true })).toHaveCount(0); // 昼休み中
-  await expect(page.getByRole('link', { name: '13:00', exact: true })).toBeVisible();
+  await expect(slotLink(page, monday, '09:00')).toBeVisible(); // 開店時刻
+  await expect(slotLink(page, monday, '19:00')).toBeVisible(); // 最終受付
+  await expect(page.getByRole('rowheader', { name: '19:15' })).toHaveCount(0);
+  await expect(page.getByRole('rowheader', { name: '08:45' })).toHaveCount(0);
+  await expect(slotLink(page, monday, '11:15')).toBeVisible(); // 11:15〜11:55
+  await expect(slotLink(page, monday, '11:30')).toHaveCount(0); // 昼休みにかかる
+  await expect(slotLink(page, monday, '12:30')).toHaveCount(0); // 昼休み中
+  await expect(slotLink(page, monday, '13:00')).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
   // 60分のメニューは 11:15 開始（〜12:15）が選べない
   await openSlots(page, '慢性痛改善整体', monday);
-  await expect(page.getByRole('link', { name: '11:00', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: '11:15', exact: true })).toHaveCount(0);
+  await expect(slotLink(page, monday, '11:00')).toBeVisible();
+  await expect(slotLink(page, monday, '11:15')).toHaveCount(0);
 });
 
 test('予約の流れ：入力の検証 → 確認 → 確定 → 予約番号の表示', async ({ page }) => {
   const monday = await testMonday();
   await openSlots(page, '肩こり整体', monday);
-  await page.getByRole('link', { name: '10:00', exact: true }).click();
+  await slotLink(page, monday, '10:00').click();
   await expect(page.getByRole('heading', { name: 'お客様情報を入力してください' })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
@@ -136,13 +157,13 @@ test('予約の流れ：入力の検証 → 確認 → 確定 → 予約番号�
 
   // 予約した時間は、スペースが残っていれば引き続き表示される（3つのスペース）
   await openSlots(page, '肩こり整体', monday);
-  await expect(page.getByRole('link', { name: '10:00', exact: true })).toBeVisible();
+  await expect(slotLink(page, monday, '10:00')).toBeVisible();
 });
 
 test('すべてのスペースが埋まった時間は表示されず、選んだ後に埋まった場合は確定できない', async ({ page }) => {
   const monday = await testMonday();
   await openSlots(page, '肩こり整体', monday);
-  await page.getByRole('link', { name: '14:00', exact: true }).click();
+  await slotLink(page, monday, '14:00').click();
   await fillCustomer(page, '後から来た人', '09088887777');
   await page.getByRole('button', { name: '入力内容を確認する' }).click();
 
@@ -157,15 +178,15 @@ test('すべてのスペースが埋まった時間は表示されず、選ん�
   expect(await sql(`select 1 from public.bookings where customer_name = '後から来た人'`)).toHaveLength(0);
 
   await page.getByRole('link', { name: '空き時間を選び直す' }).click();
-  await expect(page.getByRole('link', { name: '14:00', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: '14:45', exact: true })).toBeVisible();
+  await expect(slotLink(page, monday, '14:00')).toHaveCount(0);
+  await expect(slotLink(page, monday, '14:45')).toBeVisible();
 });
 
 for (const mode of ['rpc-error', 'rpc-reset'] as const) {
   test(`データベース障害時（${mode === 'rpc-error' ? 'エラー応答' : '通信切断'}）に予約完了と表示しない`, async ({ page }) => {
     const monday = await testMonday();
     await openSlots(page, '肩甲骨はがし', monday);
-    await page.getByRole('link', { name: '15:00', exact: true }).click();
+    await slotLink(page, monday, '15:00').click();
     await fillCustomer(page, '障害 テスト', '09055556666');
     await page.getByRole('button', { name: '入力内容を確認する' }).click();
     await fault(mode);
@@ -205,7 +226,7 @@ test('予約完了メール（お客様あて）と新しい予約の通知（�
   await sql(`update public.app_settings set notify_emails = array['clinic@example.test', 'staff@example.test']`);
   const monday = await testMonday();
   await openSlots(page, '肩こり整体', monday);
-  await page.getByRole('link', { name: '10:30', exact: true }).click();
+  await slotLink(page, monday, '10:30').click();
   await fillCustomer(page, 'メール 太郎', '090-2222-3333', 'Mail.Taro@Example.com');
   await page.getByLabel('備考').fill('腰も少し痛い');
   await page.getByRole('button', { name: '入力内容を確認する' }).click();
@@ -237,7 +258,7 @@ test('予約完了メール（お客様あて）と新しい予約の通知（�
 test('通知の送り先が未設定なら院あてのメールは送らず、お客様にだけ送る', async ({ page }) => {
   const monday = await testMonday();
   await openSlots(page, '肩こり整体', monday);
-  await page.getByRole('link', { name: '11:00', exact: true }).click();
+  await slotLink(page, monday, '11:00').click();
   await fillCustomer(page, '一通 だけ', '090-4444-5555', 'only@example.com');
   await page.getByRole('button', { name: '入力内容を確認する' }).click();
   await page.getByRole('button', { name: 'この内容で予約を確定する' }).click();
@@ -250,7 +271,7 @@ test('メールを送れなくても予約は確定し、完了画面を表示�
   clearMails(true); // テスト用 SMTP サーバーがすべての送信を拒否する
   const monday = await testMonday();
   await openSlots(page, '肩こり整体', monday);
-  await page.getByRole('link', { name: '13:00', exact: true }).click();
+  await slotLink(page, monday, '13:00').click();
   await fillCustomer(page, '送信 失敗', '090-6666-7777', 'fail@example.com');
   await page.getByRole('button', { name: '入力内容を確認する' }).click();
   await page.getByRole('button', { name: 'この内容で予約を確定する' }).click();
@@ -267,14 +288,13 @@ test('受付開始日より前の日付は WEB 予約で選べず、予約画面
   const [sy] = start.split('-');
   await expect(page.getByText(`${sy}年${dayLabel(start)}以降のご予約を受け付けています`)).toBeVisible();
   await page.getByRole('link', { name: /肩こり整体/ }).click();
-  // カレンダーは受付開始日の月から表示される
-  const [y, m] = start.split('-').map(Number);
-  await expect(page.getByRole('heading', { name: `${y}年${m}月` })).toBeVisible();
-  await expect(page.getByRole('link', { name: dayLabel(start), exact: true })).toBeVisible();
-  // 受付開始日より前の日は、URL で直接指定しても空き時間が出ない
-  await page.goto(`/book/${await serviceId('肩こり整体')}?date=${monday}`);
-  await expect(page.getByText('この日は予約できる時間がありません')).toBeVisible();
-  await page.goto(`/book/${await serviceId('肩こり整体')}?date=${start}`);
-  await expect(page.getByRole('link', { name: '10:00', exact: true })).toBeVisible();
+  // 表は受付開始日の週から表示され、それより前の週には戻れない
+  await expect(slotLink(page, start, '10:00')).toBeVisible();
+  await expect(page.getByRole('link', { name: '‹ 前の週' })).toHaveCount(0);
+  // 受付開始日より前の日は、URL で直接指定しても表示されない（受付開始日の週になる）
+  await page.goto(`/book/${await serviceId('肩こり整体')}?week=${monday}`);
+  await expect(dayLinks(page, monday)).toHaveCount(0);
+  await page.goto(`/book/${await serviceId('肩こり整体')}?week=${start}`);
+  await expect(slotLink(page, start, '10:00')).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });

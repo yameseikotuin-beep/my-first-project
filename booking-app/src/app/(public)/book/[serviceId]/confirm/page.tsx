@@ -28,7 +28,7 @@ export default async function ConfirmPage({ params, searchParams }: PageProps<'/
         <Notice tone="warning" title="この時間は予約できなくなりました">
           ほかのご予約で埋まったか、受付時間を過ぎました。お手数ですが、別の時間を選んでください。
         </Notice>
-        <LinkButton href={`/book/${serviceId}${date ? `?date=${date}#slots` : ''}`} className="w-full">
+        <LinkButton href={`/book/${serviceId}${date ? `?week=${date}` : ''}`} className="w-full">
           空き時間を選び直す
         </LinkButton>
       </div>
