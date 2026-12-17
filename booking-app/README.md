@@ -62,6 +62,7 @@ docs/                  手順書・マニュアル・テスト結果
 
 - [初期セットアップ・Supabase の設定・管理者アカウントの作成・Vercel への公開](docs/setup.md)
 - [運用マニュアル](docs/operations.md)
+- [複製のための開発書](docs/replication-guide.md)（別の院用にもう1つ作るとき）
 - [テスト結果](docs/test-report.md)
 - 環境変数の例：[.env.example](.env.example)
 

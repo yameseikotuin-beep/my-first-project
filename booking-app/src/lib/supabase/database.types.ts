@@ -21,6 +21,7 @@ export type AppSettingsRow = {
   max_active_bookings_per_phone: number;
   use_practitioners: boolean;
   notify_emails: string[];
+  booking_start_date: string | null;
   updated_at: string;
 };
 
@@ -116,6 +117,7 @@ export type PublicInfoRow = {
   booking_window_days: number;
   min_lead_minutes: number;
   today: string;
+  booking_start_date: string | null;
 };
 export type CreatedBookingRow = {
   booking_number: string;

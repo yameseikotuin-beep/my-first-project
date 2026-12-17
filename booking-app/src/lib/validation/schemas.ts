@@ -209,6 +209,12 @@ export const settingsSchema = z.object({
   bookingWindowDays: intField('受付可能な期間', 0, 365),
   minLeadMinutes: intField('受付締切', 0, 10080),
   maxActiveBookingsPerPhone: intField('1つの電話番号の予約数の上限', 1, 20),
+  // WEB 予約を受け付ける最初の日（空欄なら制限なし）
+  bookingStartDate: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v : null))
+    .refine((v) => v === null || isDateString(v), 'WEB予約を受け付ける最初の日を正しく入力してください'),
   // 新しい予約の通知メールの送り先（1行に1件、最大5件）
   notifyEmails: z
     .string()

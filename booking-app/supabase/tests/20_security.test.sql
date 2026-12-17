@@ -46,8 +46,8 @@ select tests.ok(
    from public.get_available_slots(tests.svc('肩こり整体'), tests.monday()) s limit 1),
   '空き時間の応答は開始・終了時刻だけ');
 select tests.ok(
-  (select count(*) from jsonb_object_keys((select row_to_json(i)::jsonb from public.get_public_info() i))) = 5,
-  '店舗情報の応答は公開してよい5項目だけ');
+  (select count(*) from jsonb_object_keys((select row_to_json(i)::jsonb from public.get_public_info() i))) = 6,
+  '店舗情報の応答は公開してよい6項目だけ');
 select tests.ok(
   (select row_to_json(r)::jsonb ?& array['booking_number', 'service_name', 'price', 'start_at', 'end_at']
       and not (row_to_json(r)::jsonb ? 'customer_phone')
