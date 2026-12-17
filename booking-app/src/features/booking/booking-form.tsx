@@ -103,7 +103,7 @@ export function BookingForm({ service, slot }: { service: PublicServiceRow; slot
           </Button>
         </form>
         <div className="mt-3">
-          <LinkButton href={`/book/${service.id}?date=${jstDate(slot.start_at)}#slots`} variant="secondary" className="w-full">
+          <LinkButton href={`/book/${service.id}?week=${jstDate(slot.start_at)}`} variant="secondary" className="w-full">
             時間を選び直す
           </LinkButton>
         </div>
@@ -121,7 +121,7 @@ export function BookingForm({ service, slot }: { service: PublicServiceRow; slot
             {state.message}
           </Notice>
           {state.kind === 'slot' ? (
-            <Link href={`/book/${service.id}?date=${jstDate(slot.start_at)}#slots`} className="block text-primary underline">
+            <Link href={`/book/${service.id}?week=${jstDate(slot.start_at)}`} className="block text-primary underline">
               空き時間を選び直す
             </Link>
           ) : null}

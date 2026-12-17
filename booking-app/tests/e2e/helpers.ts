@@ -132,3 +132,13 @@ export function clearMails(reject = false) {
   for (const f of fs.readdirSync(dir)) fs.rmSync(path.join(dir, f));
   if (reject) fs.writeFileSync(path.join(dir, 'reject'), '');
 }
+
+/** 予約画面の日付×時間の表で、指定した日時の「◯」（予約できる枠）のリンク */
+export function slotLink(page: Page, date: string, time: string) {
+  return page.getByRole('link', { name: `${dayLabel(date)} ${time}`, exact: true });
+}
+
+/** 予約画面の日付×時間の表で、指定した日の「◯」のリンクすべて */
+export function dayLinks(page: Page, date: string) {
+  return page.getByRole('link', { name: new RegExp(`^${dayLabel(date).replace(/[()]/g, '\\$&')} \\d{2}:\\d{2}$`) });
+}

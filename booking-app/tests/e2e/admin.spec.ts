@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ADMIN, addDaysStr, login, NOT_ADMIN, resetData, serviceId, sql, sqlAsAnon, testMonday } from './helpers';
+import { ADMIN, addDaysStr, dayLinks, login, NOT_ADMIN, resetData, serviceId, slotLink, sql, sqlAsAnon, testMonday } from './helpers';
 
 // 店舗管理者向け管理画面（パソコンの画面サイズで操作する）
 
@@ -85,10 +85,10 @@ test('電話予約の手動登録：WEB 予約と同じ重複防止ルールで�
   await expect(page.getByRole('link', { name: 'denwa@example.com' })).toHaveAttribute('href', 'mailto:denwa@example.com');
 
   // WEB の空き時間から消えている
-  await page.goto(`/book/${await serviceId('肩こり整体')}?date=${monday}`);
-  await expect(page.getByRole('link', { name: '09:15', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: '11:00', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: '11:30', exact: true })).toHaveCount(0);
+  await page.goto(`/book/${await serviceId('肩こり整体')}?week=${monday}`);
+  await expect(slotLink(page, monday, '09:15')).toBeVisible();
+  await expect(slotLink(page, monday, '11:00')).toHaveCount(0);
+  await expect(slotLink(page, monday, '11:30')).toHaveCount(0);
 });
 
 test('予約一覧の日付絞り込み・予約の変更・キャンセル', async ({ page }) => {
@@ -208,17 +208,17 @@ test('施術スペース：利用停止にするとそのスペースを使う�
     await page.goto('/admin/rooms');
   }
   await webBooking('肩こり整体', monday, '10:00', '個室の人', '09011116666');
-  await page.goto(`/book/${await serviceId('肩こり整体')}?date=${monday}`);
-  await expect(page.getByRole('link', { name: '09:15', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: '10:00', exact: true })).toHaveCount(0);
+  await page.goto(`/book/${await serviceId('肩こり整体')}?week=${monday}`);
+  await expect(slotLink(page, monday, '09:15')).toBeVisible();
+  await expect(slotLink(page, monday, '10:00')).toHaveCount(0);
 
   // スペースを追加すると予約できるようになる
   await page.goto('/admin/rooms');
   await page.getByLabel('スペース名').fill('施術ベッド3');
   await page.getByRole('button', { name: '追加する' }).click();
   await expect(page.getByText('追加しました。')).toBeVisible();
-  await page.goto(`/book/${await serviceId('肩こり整体')}?date=${monday}`);
-  await expect(page.getByRole('link', { name: '10:00', exact: true })).toBeVisible();
+  await page.goto(`/book/${await serviceId('肩こり整体')}?week=${monday}`);
+  await expect(slotLink(page, monday, '10:00')).toBeVisible();
   await sql(`delete from public.rooms where name = '施術ベッド3'`);
 });
 
@@ -235,10 +235,10 @@ test('施術者管理：有効にすると施術者の空きも判定され、�
   await expect(page.getByText('追加しました。')).toBeVisible();
 
   await webBooking('肩こり整体', monday, '10:00', '担当A', '09011117777');
-  await page.goto(`/book/${await serviceId('肩こり整体')}?date=${monday}`);
+  await page.goto(`/book/${await serviceId('肩こり整体')}?week=${monday}`);
   // スペースは空いているが、施術者が1人なので同じ時間は予約できない
-  await expect(page.getByRole('link', { name: '10:00', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: '10:45', exact: true })).toBeVisible();
+  await expect(slotLink(page, monday, '10:00')).toHaveCount(0);
+  await expect(slotLink(page, monday, '10:45')).toBeVisible();
 
   // 出勤時間・休みの設定
   await page.goto('/admin/practitioners');
@@ -246,8 +246,8 @@ test('施術者管理：有効にすると施術者の空きも判定され、�
   await page.getByLabel('日付').fill(monday);
   await page.getByRole('button', { name: '休みを追加' }).click();
   await expect(page.getByText('休みを追加しました。')).toBeVisible();
-  await page.goto(`/book/${await serviceId('肩こり整体')}?date=${monday}`);
-  await expect(page.getByText('この日は予約できる時間がありません')).toBeVisible();
+  await page.goto(`/book/${await serviceId('肩こり整体')}?week=${monday}`);
+  await expect(dayLinks(page, monday)).toHaveCount(0);
 
   // 予約詳細に担当施術者が表示される
   await page.goto('/admin/bookings?from=' + monday);
@@ -264,8 +264,8 @@ test('営業時間・休業日：臨時休業日と受付停止時間が予約�
   await page.getByLabel('メモ').fill('臨時休業');
   await page.getByRole('button', { name: '特定日の設定を保存' }).click();
   await expect(page.getByText('特定日の設定を保存しました。')).toBeVisible();
-  await page.goto(`/book/${await serviceId('肩こり整体')}?date=${monday}`);
-  await expect(page.getByText('この日は予約できる時間がありません')).toBeVisible();
+  await page.goto(`/book/${await serviceId('肩こり整体')}?week=${monday}`);
+  await expect(dayLinks(page, monday)).toHaveCount(0);
   await sql('delete from public.business_date_overrides');
 
   // 特定の日だけの受付停止時間
@@ -277,10 +277,10 @@ test('営業時間・休業日：臨時休業日と受付停止時間が予約�
   await page.getByLabel('名前').fill('研修');
   await page.getByRole('button', { name: '受付停止時間を追加' }).click();
   await expect(page.getByText('受付停止時間を追加しました。')).toBeVisible();
-  await page.goto(`/book/${await serviceId('肩甲骨はがし')}?date=${monday}`);
-  await expect(page.getByRole('link', { name: '14:30', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: '15:00', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: '16:00', exact: true })).toBeVisible();
+  await page.goto(`/book/${await serviceId('肩甲骨はがし')}?week=${monday}`);
+  await expect(slotLink(page, monday, '14:30')).toBeVisible();
+  await expect(slotLink(page, monday, '15:00')).toHaveCount(0);
+  await expect(slotLink(page, monday, '16:00')).toBeVisible();
   await sql(`delete from public.breaks where label = '研修'`);
 
   // 営業時間の検証
@@ -297,9 +297,9 @@ test('予約受付の設定：予約枠の間隔を変更できる', async ({ pa
   await page.getByLabel('予約枠の開始間隔').selectOption('30');
   await page.getByRole('button', { name: '保存する' }).click();
   await expect(page.getByText('保存しました。')).toBeVisible();
-  await page.goto(`/book/${await serviceId('肩こり整体')}?date=${monday}`);
-  await expect(page.getByRole('link', { name: '09:30', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: '09:15', exact: true })).toHaveCount(0);
+  await page.goto(`/book/${await serviceId('肩こり整体')}?week=${monday}`);
+  await expect(slotLink(page, monday, '09:30')).toBeVisible();
+  await expect(slotLink(page, monday, '09:15')).toHaveCount(0);
 });
 
 test('予約受付の設定：通知メールの送り先を追加・確認できる', async ({ page }) => {
