@@ -35,7 +35,6 @@ export function customerConfirmationMail(b: BookingMailInput) {
     `予約番号：${b.bookingNumber}`,
     `日時　　：${when(b)}`,
     `メニュー：${b.serviceName}`,
-    `料金　　：${formatPrice(b.price)}（当日店頭でお支払いください）`,
     '――――――――――――――――',
     '',
     b.shopPhone

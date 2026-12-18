@@ -16,13 +16,14 @@ const b: BookingMailInput = {
 };
 
 describe('予約完了メール（お客様あて）', () => {
-  it('予約番号・日本時間の日時・メニュー・料金・店舗の電話番号を含む', () => {
+  it('予約番号・日本時間の日時・メニュー・店舗の電話番号を含み、料金は載せない', () => {
     const m = customerConfirmationMail(b);
     expect(m.subject).toBe('【八女鍼灸整骨院】ご予約を承りました（予約番号 261109-AB7K）');
     expect(m.text).toContain('山田 太郎 様');
     expect(m.text).toContain('2026年11月9日(月) 10:00〜10:40');
     expect(m.text).toContain('肩こり整体');
-    expect(m.text).toContain('4,400円');
+    expect(m.text).not.toContain('4,400円');
+    expect(m.text).not.toContain('料金');
     expect(m.text).toContain('0943-00-0000');
   });
   it('お客様あてのメールに備考や電話番号（他人に見られて困る情報）を載せない', () => {

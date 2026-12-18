@@ -96,7 +96,7 @@ export default async function DateTimePage({ params, searchParams }: PageProps<'
       <Selection service={service} type={type} />
       <h1 className="mb-1 text-xl font-bold">日時を選んでください</h1>
       <p className="mb-3 text-sm text-ink-muted">
-        ◯ の日時を押すと、お客様情報の入力に進みます（施術時間 {service.duration_minutes}分）。
+        ◯ の日時を押すと、お客様情報の入力に進みます。
       </p>
 
       <div className="mb-2">{weekNav('top')}</div>
