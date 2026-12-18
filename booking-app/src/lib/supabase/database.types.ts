@@ -32,6 +32,8 @@ export type ServiceRow = {
   duration_minutes: number;
   price: number;
   is_active: boolean;
+  /** どちらの入り口に表示するか（all：両方／new：はじめての方／returning：通院中の方） */
+  audience: 'all' | 'new' | 'returning';
   sort_order: number;
   created_at: string;
   updated_at: string;
@@ -92,6 +94,7 @@ export type BookingRow = {
   customer_name: string;
   customer_phone: string;
   customer_email: string;
+  customer_type: 'new' | 'returning' | null;
   notes: string;
   service_id: string;
   service_name: string;
@@ -110,7 +113,7 @@ export type BookingRow = {
 export type AdminBookingListRow = BookingRow & { room_name: string; practitioner_name: string | null };
 
 export type SlotRow = { start_at: string; end_at: string };
-export type PublicServiceRow = Pick<ServiceRow, 'id' | 'name' | 'description' | 'duration_minutes' | 'price'>;
+export type PublicServiceRow = Pick<ServiceRow, 'id' | 'name' | 'description' | 'duration_minutes' | 'price' | 'audience'>;
 export type PublicInfoRow = {
   shop_name: string;
   shop_phone: string;
@@ -136,7 +139,7 @@ export type Database = {
   public: {
     Tables: {
       app_settings: Table<AppSettingsRow, Partial<AppSettingsRow>>;
-      services: Table<ServiceRow, Opt<ServiceRow, 'id' | 'description' | 'is_active' | 'sort_order' | 'created_at' | 'updated_at'>>;
+      services: Table<ServiceRow, Opt<ServiceRow, 'id' | 'description' | 'is_active' | 'audience' | 'sort_order' | 'created_at' | 'updated_at'>>;
       rooms: Table<RoomRow, Opt<RoomRow, 'id' | 'is_active' | 'sort_order' | 'created_at' | 'updated_at'>>;
       room_hours: Table<RoomHourRow, Opt<RoomHourRow, 'id'>>;
       service_rooms: Table<ServiceRoomRow, ServiceRoomRow>;
@@ -166,6 +169,7 @@ export type Database = {
           p_customer_phone: string;
           p_notes?: string;
           p_customer_email?: string;
+          p_customer_type?: 'new' | 'returning' | null;
         };
         Returns: CreatedBookingRow[];
       };
@@ -185,6 +189,7 @@ export type Database = {
           p_practitioner_id?: string | null;
           p_status?: BookingStatus;
           p_customer_email?: string;
+          p_customer_type?: 'new' | 'returning' | '' | null;
         };
         Returns: string;
       };

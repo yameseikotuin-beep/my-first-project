@@ -1,11 +1,10 @@
 import Link from 'next/link';
-import { getPublicInfo, getPublicServices } from '@/lib/public-data';
-import { StepBar } from '@/features/booking/steps';
+import { getPublicInfo } from '@/lib/public-data';
 import { Notice } from '@/components/ui/notice';
-import { formatDate, formatPrice } from '@/lib/time';
+import { formatDate } from '@/lib/time';
 
-// 手順1：メニュー選択
-export default async function MenuPage() {
+// 予約の入り口：「はじめての方」と「通院中の方」で、選べるメニューが分かれる
+export default async function EntrancePage() {
   const info = await getPublicInfo();
   if (!info) {
     return (
@@ -14,10 +13,12 @@ export default async function MenuPage() {
       </Notice>
     );
   }
-  const services = await getPublicServices();
+  const entrances = [
+    { type: 'new', title: 'はじめての方', lead: '当院に初めてお越しになる方はこちら' },
+    { type: 'returning', title: '通院中の方', lead: '以前にご来院いただいたことがある方はこちら' },
+  ] as const;
   return (
     <>
-      <StepBar current={1} />
       {info.booking_start_date && info.booking_start_date > info.today ? (
         <div className="mb-4">
           <Notice title={`${formatDate(info.booking_start_date, true)}以降のご予約を受け付けています`}>
@@ -25,28 +26,26 @@ export default async function MenuPage() {
           </Notice>
         </div>
       ) : null}
-      <h1 className="mb-3 text-xl font-bold">メニューを選んでください</h1>
-      {services.length === 0 ? (
-        <Notice>現在、WEBで予約できるメニューはありません。</Notice>
-      ) : (
-        <ul className="space-y-3">
-          {services.map((s) => (
-            <li key={s.id}>
-              <Link
-                href={`/book/${s.id}`}
-                className="block rounded-xl border border-line bg-surface p-4 hover:border-primary active:bg-primary-soft"
-              >
-                <span className="flex items-baseline justify-between gap-3">
-                  <span className="text-lg font-bold">{s.name}</span>
-                  <span className="shrink-0 font-bold text-primary">{formatPrice(s.price)}</span>
-                </span>
-                <span className="mt-0.5 block text-sm text-ink-muted">施術時間 {s.duration_minutes}分</span>
-                {s.description ? <span className="mt-2 block text-[0.95rem]">{s.description}</span> : null}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      <h1 className="mb-1 text-xl font-bold">WEB予約</h1>
+      <p className="mb-4 text-ink-muted">あてはまる方を選んでください。</p>
+      <ul className="space-y-3">
+        {entrances.map((e) => (
+          <li key={e.type}>
+            <Link
+              href={`/menu/${e.type}`}
+              className="flex min-h-24 items-center justify-between gap-3 rounded-xl border-2 border-primary/40 bg-surface p-5 hover:border-primary active:bg-primary-soft"
+            >
+              <span>
+                <span className="block text-xl font-bold text-primary-strong">{e.title}</span>
+                <span className="mt-1 block text-sm text-ink-muted">{e.lead}</span>
+              </span>
+              <span aria-hidden className="text-2xl text-primary">
+                ›
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </>
   );
 }

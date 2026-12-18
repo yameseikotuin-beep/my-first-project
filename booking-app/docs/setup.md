@@ -49,6 +49,7 @@ Supabase の左メニュー **SQL Editor** を開き、次のファイルの中�
 3. `supabase/migrations/20261028000000_customer_email.sql`（予約時のメールアドレス入力欄）
 4. `supabase/migrations/20261028000100_booking_notifications.sql`（予約のお知らせメールの送り先の設定）
 5. `supabase/migrations/20261216000000_booking_start_date.sql`（WEB予約を受け付ける最初の日の設定）
+6. `supabase/migrations/20261218000000_customer_type.sql`（「はじめての方」「通院中の方」の入り口）
 
 「Success. No rows returned」と表示されれば成功です。
 Supabase CLI を使っている場合は、`booking-app` フォルダで `npx supabase link` の後に `npx supabase db push` でも適用できます。

@@ -40,5 +40,13 @@ describe('新しい予約の通知（院あて）', () => {
     expect(m.text).toContain('yamada@example.com');
     expect(m.text).toContain('右肩が痛みます');
     expect(m.text).toContain('https://clinic.example/admin/bookings?from=2026-11-09');
+    expect(m.text).toContain('区分　　：未設定');
+  });
+  it('はじめての方／通院中の方の区分を件名と本文に入れる', () => {
+    const m = clinicNotificationMail({ ...b, customerType: 'new' }, 'https://clinic.example/admin');
+    expect(m.subject).toBe('【WEB予約・新規】11/9 10:00 肩こり整体 山田 太郎様');
+    expect(m.text).toContain('区分　　：はじめての方');
+    expect(clinicNotificationMail({ ...b, customerType: 'returning' }, 'x').subject).toContain('【WEB予約・通院中】');
+    expect(customerConfirmationMail({ ...b, customerType: 'new' }).text).not.toContain('区分');
   });
 });

@@ -1,5 +1,6 @@
 import { formatDate, formatPrice, formatTimeRange, jstDate } from '@/lib/time';
 import type { PublicServiceRow } from '@/lib/supabase/database.types';
+import { CUSTOMER_TYPE_LABEL, type CustomerType } from '@/lib/customer-type';
 
 const STEPS = ['メニュー', '日時', 'お客様情報', '確認', '完了'] as const;
 
@@ -33,16 +34,20 @@ export function StepBar({ current }: { current: 1 | 2 | 3 | 4 | 5 }) {
 /** 現在の選択内容 */
 export function Selection({
   service,
+  type,
   date,
   slot,
 }: {
   service: PublicServiceRow;
+  type: CustomerType;
   date?: string;
   slot?: { start_at: string; end_at: string };
 }) {
   const day = slot ? jstDate(slot.start_at) : date;
   return (
     <dl className="mb-4 grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1 rounded-xl border border-line bg-surface px-4 py-3 text-sm">
+      <dt className="text-ink-muted">区分</dt>
+      <dd className="font-medium">{CUSTOMER_TYPE_LABEL[type]}</dd>
       <dt className="text-ink-muted">メニュー</dt>
       <dd className="font-medium">
         {service.name}（{service.duration_minutes}分・{formatPrice(service.price)}）

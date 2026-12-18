@@ -1,5 +1,6 @@
 import { formatDate, formatPrice, formatTimeRange, jstDate } from '@/lib/time';
 import { formatPhone } from '@/lib/phone';
+import { CUSTOMER_TYPE_LABEL, CUSTOMER_TYPE_SHORT, type CustomerType } from '@/lib/customer-type';
 
 // 予約完了メール（お客様あて）と、新しい予約の通知メール（院あて）の文面
 
@@ -14,6 +15,8 @@ export type BookingMailInput = {
   customerName: string;
   customerPhone: string;
   customerEmail: string;
+  /** 「はじめての方」「通院中の方」のどちらから予約したか */
+  customerType?: CustomerType | null;
   notes: string;
 };
 
@@ -54,6 +57,7 @@ export function clinicNotificationMail(b: BookingMailInput, adminUrl: string) {
     'WEBから新しい予約が入りました。',
     '',
     `予約番号：${b.bookingNumber}`,
+    `区分　　：${b.customerType ? CUSTOMER_TYPE_LABEL[b.customerType] : '未設定'}`,
     `日時　　：${when(b)}`,
     `メニュー：${b.serviceName}（${formatPrice(b.price)}）`,
     `お名前　：${b.customerName} 様`,
@@ -68,7 +72,7 @@ export function clinicNotificationMail(b: BookingMailInput, adminUrl: string) {
   const d = jstDate(b.startAt);
   const shortDate = `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
   return {
-    subject: `【WEB予約】${shortDate} ${formatTimeRange(b.startAt, b.endAt).split('〜')[0]} ${b.serviceName} ${b.customerName}様`,
+    subject: `【WEB予約${b.customerType ? `・${CUSTOMER_TYPE_SHORT[b.customerType]}` : ''}】${shortDate} ${formatTimeRange(b.startAt, b.endAt).split('〜')[0]} ${b.serviceName} ${b.customerName}様`,
     text: lines.join('\n'),
   };
 }

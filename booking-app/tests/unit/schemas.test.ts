@@ -46,8 +46,11 @@ describe('お客様情報の検証', () => {
       customerName: '山田',
       customerPhone: '09012345678',
       customerEmail: 'yamada@example.com',
+      customerType: 'new',
     };
     expect(publicBookingSchema.safeParse(base).success).toBe(true);
+    expect(publicBookingSchema.safeParse({ ...base, customerType: undefined }).success).toBe(false); // 入り口を通っていない
+    expect(publicBookingSchema.safeParse({ ...base, customerType: 'vip' }).success).toBe(false);
     expect(publicBookingSchema.safeParse({ ...base, customerEmail: '' }).success).toBe(false);
     expect(publicBookingSchema.safeParse({ ...base, website: 'http://spam' }).success).toBe(false);
     expect(publicBookingSchema.safeParse({ ...base, startAt: 'tomorrow' }).success).toBe(false);

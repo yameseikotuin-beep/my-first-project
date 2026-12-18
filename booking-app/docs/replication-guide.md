@@ -100,7 +100,7 @@
    - **Database Password**：「Generate a password」で作成して保管
    - **Region**：**Northeast Asia (Tokyo)**
    - **Security**：「Data API を有効にする」と「新しいテーブルを自動的に公開する」は**オンのまま**、「自動 RLS」は**オフのまま**（SQL 側で権限と RLS を設定するため）
-2. **SQL Editor** で、次の5ファイルを**この順に1回ずつ**実行する（GitHub でファイルを開き、右上のコピーボタンで**中身**をコピーして貼り付け → Run）
+2. **SQL Editor** で、次の6ファイルを**この順に1回ずつ**実行する（GitHub でファイルを開き、右上のコピーボタンで**中身**をコピーして貼り付け → Run）
 
    | 順 | ファイル | 内容 | 実行時の注意 |
    | --- | --- | --- | --- |
@@ -109,6 +109,7 @@
    | 3 | `supabase/migrations/20261028000000_customer_email.sql` | 予約時のメールアドレス | 「destructive operations」の注意が出たら **Run query**（古い関数を作り直すだけで、データは消えない） |
    | 4 | `supabase/migrations/20261028000100_booking_notifications.sql` | 通知メールの送り先の設定 | 同上 |
    | 5 | `supabase/migrations/20261216000000_booking_start_date.sql` | WEB予約を受け付ける最初の日 | 同上 |
+   | 6 | `supabase/migrations/20261218000000_customer_type.sql` | 「はじめての方」「通院中の方」の入り口 | 同上 |
 
 3. 確認：SQL Editor で次を実行し、すべての表の `rls` が `true` であること（14行）
    ```sql
@@ -404,5 +405,5 @@ where user_id = (select id from auth.users where email = 'staff@example.com');
 | 管理者のメールアドレス | |
 | メール送信元の Gmail | |
 | 通知メールの送り先 | |
-| 実行済みの SQL ファイル（最後のもの） | 例：`20261216000000_booking_start_date.sql` |
+| 実行済みの SQL ファイル（最後のもの） | 例：`20261218000000_customer_type.sql` |
 | 公開日 | |

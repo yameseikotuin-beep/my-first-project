@@ -28,6 +28,7 @@ export async function saveBooking(_prev: FormState, formData: FormData): Promise
     p_practitioner_id: v.practitionerId,
     p_status: v.status,
     p_customer_email: v.customerEmail,
+    p_customer_type: v.customerType,
   });
   if (error || typeof data !== 'string') {
     const e = classifyBookingError(error);

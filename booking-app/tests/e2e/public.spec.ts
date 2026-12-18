@@ -10,7 +10,7 @@ test.beforeEach(async () => {
 
 /** 予約画面の日付×時間の表を、指定した日が先頭の列になるように開く */
 async function openSlots(page: Page, service: string, date: string) {
-  await page.goto(`/book/${await serviceId(service)}?week=${date}`);
+  await page.goto(`/book/${await serviceId(service)}?type=new&week=${date}`);
   await expect(page.getByRole('heading', { name: '日時を選んでください' })).toBeVisible();
 }
 
@@ -20,8 +20,12 @@ async function fillCustomer(page: Page, name = '山田 太郎', phone = '090-123
   await page.getByLabel('メールアドレス').fill(email);
 }
 
-test('メニュー一覧が表示され、メニューを選んで日付選択へ進める', async ({ page }) => {
+test('入り口（はじめての方／通院中の方）からメニューを選んで日時の選択へ進める', async ({ page }) => {
   await page.goto('/');
+  await expect(page.getByRole('link', { name: /はじめての方/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /通院中の方/ })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await page.getByRole('link', { name: /はじめての方/ }).click();
   await expect(page.getByRole('heading', { name: 'メニューを選んでください' })).toBeVisible();
   for (const name of ['慢性痛改善整体', '肩こり整体', '腰痛整体', '肩甲骨はがし', '骨盤起こし整体', '姿勢改善整体']) {
     await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible();
@@ -31,12 +35,13 @@ test('メニュー一覧が表示され、メニューを選んで日付選択�
   await page.getByRole('link', { name: /肩こり整体/ }).click();
   await expect(page.getByRole('heading', { name: '日時を選んでください' })).toBeVisible();
   await expect(page.getByText('肩こり整体（40分・4,400円）')).toBeVisible();
+  await expect(page.getByText('はじめての方', { exact: true })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
 
 test('受付停止したメニューは表示されない', async ({ page }) => {
   await sql(`update public.services set is_active = false where name = '姿勢改善整体'`);
-  await page.goto('/');
+  await page.goto('/menu/new');
   await expect(page.getByRole('link', { name: /肩こり整体/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /姿勢改善整体/ })).toHaveCount(0);
 });
@@ -77,7 +82,7 @@ test('日時の表：1週間分を表示し、前の週・次の週で移動で�
 });
 
 test('日時の表：今日より前の週には戻れない', async ({ page }) => {
-  await page.goto(`/book/${await serviceId('肩こり整体')}`);
+  await page.goto(`/book/${await serviceId('肩こり整体')}?type=new`);
   await expect(page.getByRole('heading', { name: '日時を選んでください' })).toBeVisible();
   await expect(page.getByRole('link', { name: '‹ 前の週' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: '次の週 ›' }).first()).toBeVisible();
@@ -218,7 +223,7 @@ test('存在しない・受付停止のメニューの URL はページが見つ
 
 test('過去・受付締切後の時間を URL で直接指定しても予約へ進めない', async ({ page }) => {
   const svc = await serviceId('肩こり整体');
-  await page.goto(`/book/${svc}/confirm?start=${encodeURIComponent('2020-01-06T10:00:00+09:00')}`);
+  await page.goto(`/book/${svc}/confirm?type=new&start=${encodeURIComponent('2020-01-06T10:00:00+09:00')}`);
   await expect(page.getByText('この時間は予約できなくなりました')).toBeVisible();
 });
 
@@ -247,7 +252,7 @@ test('予約完了メール（お客様あて）と新しい予約の通知（�
 
   const clinic = mails.find((m) => m.to.includes('clinic@example.test'))!;
   expect(clinic.to).toEqual(['clinic@example.test', 'staff@example.test']);
-  expect(clinic.subject).toContain('【WEB予約】');
+  expect(clinic.subject).toContain('【WEB予約・新規】');
   expect(clinic.subject).toContain('メール 太郎様');
   expect(clinic.text).toContain('090-2222-3333');
   expect(clinic.text).toContain('腰も少し痛い');
@@ -287,14 +292,48 @@ test('受付開始日より前の日付は WEB 予約で選べず、予約画面
   await page.goto('/');
   const [sy] = start.split('-');
   await expect(page.getByText(`${sy}年${dayLabel(start)}以降のご予約を受け付けています`)).toBeVisible();
+  await page.getByRole('link', { name: /はじめての方/ }).click();
   await page.getByRole('link', { name: /肩こり整体/ }).click();
   // 表は受付開始日の週から表示され、それより前の週には戻れない
   await expect(slotLink(page, start, '10:00')).toBeVisible();
   await expect(page.getByRole('link', { name: '‹ 前の週' })).toHaveCount(0);
   // 受付開始日より前の日は、URL で直接指定しても表示されない（受付開始日の週になる）
-  await page.goto(`/book/${await serviceId('肩こり整体')}?week=${monday}`);
+  await page.goto(`/book/${await serviceId('肩こり整体')}?type=new&week=${monday}`);
   await expect(dayLinks(page, monday)).toHaveCount(0);
-  await page.goto(`/book/${await serviceId('肩こり整体')}?week=${start}`);
+  await page.goto(`/book/${await serviceId('肩こり整体')}?type=new&week=${start}`);
   await expect(slotLink(page, start, '10:00')).toBeVisible();
   await expectNoHorizontalOverflow(page);
+});
+
+test('はじめての方／通院中の方で表示するメニューが分かれ、予約に区分が付く', async ({ page }) => {
+  await sql(`update public.services set audience = 'new' where name = '慢性痛改善整体'`);
+  await sql(`update public.services set audience = 'returning' where name = '肩甲骨はがし'`);
+  await page.goto('/menu/new');
+  await expect(page.getByRole('link', { name: /慢性痛改善整体/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /肩甲骨はがし/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /肩こり整体/ })).toBeVisible(); // 両方向け
+  await page.goto('/menu/returning');
+  await expect(page.getByRole('link', { name: /肩甲骨はがし/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /慢性痛改善整体/ })).toHaveCount(0);
+
+  // 通院中の方として予約する
+  const monday = await testMonday();
+  await page.getByRole('link', { name: /肩甲骨はがし/ }).click();
+  await expect(page).toHaveURL(/type=returning/);
+  await page.goto(`/book/${await serviceId('肩甲骨はがし')}?type=returning&week=${monday}`);
+  await slotLink(page, monday, '10:00').click();
+  await fillCustomer(page, '通院 次郎', '090-7777-8888', 'tsuin@example.com');
+  await page.getByRole('button', { name: '入力内容を確認する' }).click();
+  await expect(page.getByText('通院中の方', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'この内容で予約を確定する' }).click();
+  await expect(page.getByText('ご予約が確定しました')).toBeVisible();
+  const [row] = await sql<{ customer_type: string }>(`select customer_type from public.bookings where customer_name = '通院 次郎'`);
+  expect(row.customer_type).toBe('returning');
+
+  // 入り口と合わないメニューの URL を直接開くと、その入り口のメニュー一覧に戻る
+  await page.goto(`/book/${await serviceId('慢性痛改善整体')}?type=returning`);
+  await expect(page).toHaveURL(/\/menu\/returning$/);
+  // 区分なしで予約画面を開くと、入り口に戻る
+  await page.goto(`/book/${await serviceId('肩こり整体')}`);
+  await expect(page.getByRole('link', { name: /はじめての方/ })).toBeVisible();
 });

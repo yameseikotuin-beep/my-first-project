@@ -97,6 +97,7 @@ const intField = (label: string, min: number, max: number) =>
 export const publicBookingSchema = customerSchema.extend({
   serviceId: uuidSchema,
   startAt: z.iso.datetime({ offset: true, error: '予約時間を選び直してください' }),
+  customerType: z.enum(['new', 'returning'], { error: 'はじめからやり直してください' }),
   // いたずら対策の見えない入力欄（人は入力しない）
   website: z.string().max(0).optional().default(''),
 });
@@ -104,6 +105,7 @@ export const publicBookingSchema = customerSchema.extend({
 // ---- 管理画面：予約（電話予約などのため、メールアドレスは任意） ----
 export const adminBookingSchema = customerSchema.extend({
   customerEmail: optionalEmailSchema,
+  customerType: z.enum(['', 'new', 'returning']).default(''),
   bookingId: optionalUuid,
   serviceId: uuidSchema,
   date: dateSchema,
@@ -121,6 +123,7 @@ export const serviceSchema = z.object({
   price: intField('料金', 0, 1_000_000),
   sortOrder: intField('表示順', -1000, 1000).default(0),
   isActive: checkbox,
+  audience: z.enum(['all', 'new', 'returning']).default('all'),
   roomIds: z.array(z.uuid()).default([]),
 });
 

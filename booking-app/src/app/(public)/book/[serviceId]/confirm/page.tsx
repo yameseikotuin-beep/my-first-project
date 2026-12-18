@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getAvailableSlots, getPublicService } from '@/lib/public-data';
 import { BookingForm } from '@/features/booking/booking-form';
@@ -6,16 +6,21 @@ import { Notice } from '@/components/ui/notice';
 import { LinkButton } from '@/components/ui/button';
 import { jstDate } from '@/lib/time';
 import { uuidSchema } from '@/lib/validation/schemas';
+import { isServiceFor, parseCustomerType } from '@/lib/customer-type';
 
 export const metadata: Metadata = { title: 'お客様情報の入力' };
 
 // 手順4・5：選んだ時間がまだ空いているかを確認してから、入力フォームを表示する
 export default async function ConfirmPage({ params, searchParams }: PageProps<'/book/[serviceId]/confirm'>) {
   const { serviceId } = await params;
-  const { start } = await searchParams;
+  const sp = await searchParams;
+  const start = sp.start;
   if (!uuidSchema.safeParse(serviceId).success) notFound();
   const service = await getPublicService(serviceId);
   if (!service) notFound();
+  const type = parseCustomerType(sp.type);
+  if (!type) redirect('/');
+  if (!isServiceFor(service.audience, type)) redirect(`/menu/${type}`);
 
   const startMs = typeof start === 'string' ? Date.parse(start) : NaN;
   const date = Number.isNaN(startMs) ? null : jstDate(new Date(startMs).toISOString());
@@ -28,11 +33,11 @@ export default async function ConfirmPage({ params, searchParams }: PageProps<'/
         <Notice tone="warning" title="この時間は予約できなくなりました">
           ほかのご予約で埋まったか、受付時間を過ぎました。お手数ですが、別の時間を選んでください。
         </Notice>
-        <LinkButton href={`/book/${serviceId}${date ? `?week=${date}` : ''}`} className="w-full">
+        <LinkButton href={`/book/${serviceId}?type=${type}${date ? `&week=${date}` : ''}`} className="w-full">
           空き時間を選び直す
         </LinkButton>
       </div>
     );
   }
-  return <BookingForm service={service} slot={slot} />;
+  return <BookingForm service={service} slot={slot} type={type} />;
 }

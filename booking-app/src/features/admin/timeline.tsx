@@ -97,7 +97,10 @@ export function Timeline({
                         {jstTime(b.start_at)}〜{jstTime(b.end_at)}
                         {cancelled ? ' キャンセル' : ''}
                       </span>
-                      <span className="block truncate">{b.customer_name}</span>
+                      <span className="block truncate">
+                        {b.customer_type === 'new' ? <span className="mr-1 font-bold text-warning">[新規]</span> : null}
+                        {b.customer_name}
+                      </span>
                       <span className="block truncate text-ink-muted">{b.service_name}</span>
                       {showRoom ? <span className="block truncate text-ink-muted">{b.room_name}</span> : null}
                       {usePractitioners && b.practitioner_name ? (

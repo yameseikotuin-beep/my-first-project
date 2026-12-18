@@ -16,6 +16,7 @@ export type BookingEditorValues = {
   customerName: string;
   customerPhone: string;
   customerEmail: string;
+  customerType: '' | 'new' | 'returning';
   notes: string;
   roomId: string;
   practitionerId: string;
@@ -168,6 +169,11 @@ export function BookingEditor({
           value={v.customerEmail}
           onChange={set('customerEmail')}
         />
+        <SelectField label="区分" name="customerType" value={v.customerType} onChange={set('customerType')}>
+          <option value="">未設定</option>
+          <option value="new">はじめての方（新規）</option>
+          <option value="returning">通院中の方</option>
+        </SelectField>
         <TextAreaField label="備考" name="notes" maxLength={500} value={v.notes} onChange={set('notes')} />
         {v.bookingId ? (
           <SelectField label="予約ステータス" name="status" required value={v.status} onChange={set('status')}>
