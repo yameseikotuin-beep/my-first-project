@@ -121,7 +121,7 @@ test('予約の流れ：入力の検証 → 確認 → 確定 → 予約番号�
   await page.getByRole('button', { name: '入力内容を確認する' }).click();
   await expect(page.getByText('お名前を入力してください')).toBeVisible();
   await expect(page.getByText('電話番号を入力してください')).toBeVisible();
-  await expect(page.getByText('メールアドレスを入力してください')).toBeVisible();
+  await expect(page.getByText('メールアドレスを入力してください')).toHaveCount(0); // メールアドレスは任意
   await fillCustomer(page, '山田 太郎', '1234');
   await page.getByRole('button', { name: '入力内容を確認する' }).click();
   await expect(page.getByText('電話番号は0から始まる10桁または11桁で入力してください')).toBeVisible();
@@ -341,4 +341,22 @@ test('はじめての方／通院中の方で表示するメニューが分か�
   // 区分なしで予約画面を開くと、入り口に戻る
   await page.goto(`/book/${await serviceId('肩こり整体')}`);
   await expect(page.getByRole('link', { name: /はじめての方/ })).toBeVisible();
+});
+
+test('メールアドレスなしでも予約でき、院あての通知だけが届く', async ({ page }) => {
+  await sql(`update public.app_settings set notify_emails = array['clinic@example.test']`);
+  const monday = await testMonday();
+  await openSlots(page, '肩こり整体', monday);
+  await slotLink(page, monday, '15:00').click();
+  await fillCustomer(page, 'メール なし', '090-3333-4444', '');
+  await page.getByRole('button', { name: '入力内容を確認する' }).click();
+  await expect(page.getByRole('heading', { name: '予約内容の確認' })).toBeVisible();
+  await page.getByRole('button', { name: 'この内容で予約を確定する' }).click();
+  await expect(page.getByText('ご予約が確定しました')).toBeVisible();
+  await expect(page.getByText('確認メールをお送りしました')).toHaveCount(0);
+  const [row] = await sql<{ customer_email: string }>(`select customer_email from public.bookings where customer_name = 'メール なし'`);
+  expect(row.customer_email).toBe('');
+  await expect.poll(() => capturedMails().length).toBe(1);
+  expect(capturedMails()[0].to).toEqual(['clinic@example.test']);
+  expect(capturedMails()[0].text).toContain('メール　：なし');
 });

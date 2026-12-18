@@ -82,10 +82,9 @@ export function BookingForm({ service, slot, type }: { service: PublicServiceRow
             type="email"
             inputMode="email"
             autoComplete="email"
-            required
             maxLength={254}
             placeholder="例：yamada@example.com"
-            hint="ご予約内容の確認などに使います。"
+            hint="ご入力いただくと、予約完了のメールをお送りします。"
             value={values.customerEmail}
             onChange={set('customerEmail')}
             error={fieldErrors.customerEmail}
@@ -135,7 +134,7 @@ export function BookingForm({ service, slot, type }: { service: PublicServiceRow
         <Row label="時間" value={`${jstTime(slot.start_at)}〜`} />
         <Row label="お名前" value={values.customerName} />
         <Row label="電話番号" value={values.customerPhone} />
-        <Row label="メールアドレス" value={values.customerEmail} />
+        <Row label="メールアドレス" value={values.customerEmail || 'なし'} />
         <Row label="備考" value={values.notes || 'なし'} />
       </dl>
       <form action={action} className="mt-5 space-y-3">

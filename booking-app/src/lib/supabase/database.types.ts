@@ -168,7 +168,7 @@ export type Database = {
           p_customer_name: string;
           p_customer_phone: string;
           p_notes?: string;
-          p_customer_email?: string;
+          p_customer_email?: string | null;
           p_customer_type?: 'new' | 'returning' | null;
         };
         Returns: CreatedBookingRow[];

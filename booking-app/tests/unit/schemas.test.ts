@@ -10,13 +10,11 @@ describe('お客様情報の検証', () => {
     const r = customerSchema.safeParse({ customerName: ' 山田 太郎 ', customerPhone: '090-1234-5678', customerEmail: 'a@example.com', notes: '' });
     expect(r.success && r.data).toEqual({ customerName: '山田 太郎', customerPhone: '09012345678', customerEmail: 'a@example.com', notes: '' });
   });
-  it('WEB 予約ではメールアドレスが必須。形式を確認し、小文字にそろえる', () => {
+  it('WEB 予約ではメールアドレスは任意。入力があれば形式を確認し、小文字にそろえる', () => {
     const base = { customerName: '山田', customerPhone: '09012345678' };
     expect(customerSchema.parse({ ...base, customerEmail: ' Yamada@Example.COM ' }).customerEmail).toBe('yamada@example.com');
     for (const empty of [undefined, '', '   ']) {
-      const r = customerSchema.safeParse({ ...base, customerEmail: empty });
-      expect(r.success, String(empty)).toBe(false);
-      expect(r.error?.issues[0].message).toBe('メールアドレスを入力してください');
+      expect(customerSchema.parse({ ...base, customerEmail: empty }).customerEmail, String(empty)).toBe('');
     }
     for (const bad of ['yamada', 'yamada@', '@example.com', 'a b@example.com', `${'a'.repeat(250)}@example.com`]) {
       const r = customerSchema.safeParse({ ...base, customerEmail: bad });
@@ -51,7 +49,7 @@ describe('お客様情報の検証', () => {
     expect(publicBookingSchema.safeParse(base).success).toBe(true);
     expect(publicBookingSchema.safeParse({ ...base, customerType: undefined }).success).toBe(false); // 入り口を通っていない
     expect(publicBookingSchema.safeParse({ ...base, customerType: 'vip' }).success).toBe(false);
-    expect(publicBookingSchema.safeParse({ ...base, customerEmail: '' }).success).toBe(false);
+    expect(publicBookingSchema.safeParse({ ...base, customerEmail: '' }).success).toBe(true); // メールアドレスは任意
     expect(publicBookingSchema.safeParse({ ...base, website: 'http://spam' }).success).toBe(false);
     expect(publicBookingSchema.safeParse({ ...base, startAt: 'tomorrow' }).success).toBe(false);
     expect(publicBookingSchema.safeParse({ ...base, serviceId: '1 or 1=1' }).success).toBe(false);
