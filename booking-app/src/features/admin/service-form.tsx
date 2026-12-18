@@ -1,5 +1,5 @@
 import { ActionForm, FormSubmit } from '@/components/ui/action-form';
-import { CheckboxField, TextAreaField, TextField } from '@/components/ui/field';
+import { CheckboxField, SelectField, TextAreaField, TextField } from '@/components/ui/field';
 import { saveService } from './settings-actions';
 import type { RoomRow, ServiceRow } from '@/lib/supabase/database.types';
 
@@ -14,6 +14,17 @@ export function ServiceForm({ service, rooms, roomIds }: { service?: ServiceRow;
         <TextField label="料金（円・税込）" name="price" type="number" inputMode="numeric" min={0} required defaultValue={service?.price ?? 0} />
         <TextField label="表示順" name="sortOrder" type="number" inputMode="numeric" defaultValue={service?.sort_order ?? 0} hint="小さいほど上に表示" />
       </div>
+      <SelectField
+        label="表示する入り口"
+        name="audience"
+        required
+        defaultValue={service?.audience ?? 'all'}
+        hint="予約画面の「はじめての方」「通院中の方」のどちらにこのメニューを出すか。"
+      >
+        <option value="all">両方（はじめての方・通院中の方）</option>
+        <option value="new">はじめての方のみ</option>
+        <option value="returning">通院中の方のみ</option>
+      </SelectField>
       <CheckboxField label="WEB予約を受け付ける" name="isActive" defaultChecked={service?.is_active ?? true} hint="オフにすると予約画面に表示されません（管理画面からは登録できます）。" />
       <fieldset>
         <legend className="text-sm font-medium">使用できる施術スペース</legend>

@@ -35,7 +35,7 @@ export async function resetData() {
              delete from public.business_date_overrides;
              delete from public.service_rooms;
              update public.rooms set is_active = true;
-             update public.services set is_active = true;
+             update public.services set is_active = true, audience = 'all';
              delete from public.services where name like 'E2E%';
              delete from public.practitioners;
              update public.app_settings set use_practitioners = false, slot_interval_minutes = 15, min_lead_minutes = 0,

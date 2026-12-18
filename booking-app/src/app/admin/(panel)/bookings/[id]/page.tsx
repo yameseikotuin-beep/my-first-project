@@ -11,6 +11,7 @@ import { PageTitle, SectionTitle } from '@/components/ui/card';
 import { Notice } from '@/components/ui/notice';
 import { formatDate, formatDateTime, formatPrice, formatTimeRange, isDateString, jstDate, jstTime } from '@/lib/time';
 import { uuidSchema } from '@/lib/validation/schemas';
+import { CUSTOMER_TYPE_LABEL } from '@/lib/customer-type';
 
 export const metadata: Metadata = { title: '予約の詳細' };
 
@@ -34,6 +35,7 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
     ...(data.settings.use_practitioners || booking.practitioner_name
       ? [['担当施術者', booking.practitioner_name ?? '未割り当て'] as [string, React.ReactNode]]
       : []),
+    ['区分', booking.customer_type ? CUSTOMER_TYPE_LABEL[booking.customer_type] : '未設定'],
     ['お名前', booking.customer_name],
     [
       '電話番号',
@@ -93,6 +95,7 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
             customerName: booking.customer_name,
             customerPhone: booking.customer_phone,
             customerEmail: booking.customer_email,
+            customerType: booking.customer_type ?? '',
             notes: booking.notes,
             roomId: booking.room_id,
             practitionerId: booking.practitioner_id ?? '',

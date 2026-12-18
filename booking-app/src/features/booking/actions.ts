@@ -44,6 +44,7 @@ export async function submitBooking(_prev: BookingFormState, formData: FormData)
       p_customer_phone: v.customerPhone,
       p_notes: v.notes,
       p_customer_email: v.customerEmail,
+      p_customer_type: v.customerType,
     });
     result = interpretCreateBooking(response);
     row = Array.isArray(response.data) ? response.data[0] : undefined;
@@ -68,6 +69,7 @@ export async function submitBooking(_prev: BookingFormState, formData: FormData)
     customerName: v.customerName,
     customerPhone: v.customerPhone,
     customerEmail: v.customerEmail,
+    customerType: v.customerType,
     notes: v.notes,
   };
   const adminUrl = `${await siteOrigin()}/admin/bookings?from=${jstDate(b.startAt)}`;

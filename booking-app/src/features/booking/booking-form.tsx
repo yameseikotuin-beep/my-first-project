@@ -11,11 +11,12 @@ import { Notice } from '@/components/ui/notice';
 import { formatDate, formatPrice, formatTimeRange, jstDate } from '@/lib/time';
 import type { PublicServiceRow, SlotRow } from '@/lib/supabase/database.types';
 import { StepBar } from './steps';
+import { CUSTOMER_TYPE_LABEL, type CustomerType } from '@/lib/customer-type';
 
 type Values = { customerName: string; customerPhone: string; customerEmail: string; notes: string };
 
 // 手順4（お客様情報の入力）と手順5（予約内容の確認）。確定（手順6）はサーバーで行う。
-export function BookingForm({ service, slot }: { service: PublicServiceRow; slot: SlotRow }) {
+export function BookingForm({ service, slot, type }: { service: PublicServiceRow; slot: SlotRow; type: CustomerType }) {
   const [step, setStep] = useState<'input' | 'review'>('input');
   const [values, setValues] = useState<Values>({ customerName: '', customerPhone: '', customerEmail: '', notes: '' });
   const [errors, setErrors] = useState<Record<string, string[]>>({});
@@ -41,7 +42,7 @@ export function BookingForm({ service, slot }: { service: PublicServiceRow; slot
     return (
       <>
         <StepBar current={3} />
-        <Summary service={service} slot={slot} />
+        <Summary service={service} slot={slot} type={type} />
         <h1 className="mb-3 text-xl font-bold">お客様情報を入力してください</h1>
         {state.message ? (
           <div className="mb-4">
@@ -103,7 +104,7 @@ export function BookingForm({ service, slot }: { service: PublicServiceRow; slot
           </Button>
         </form>
         <div className="mt-3">
-          <LinkButton href={`/book/${service.id}?week=${jstDate(slot.start_at)}`} variant="secondary" className="w-full">
+          <LinkButton href={`/book/${service.id}?type=${type}&week=${jstDate(slot.start_at)}`} variant="secondary" className="w-full">
             時間を選び直す
           </LinkButton>
         </div>
@@ -121,13 +122,14 @@ export function BookingForm({ service, slot }: { service: PublicServiceRow; slot
             {state.message}
           </Notice>
           {state.kind === 'slot' ? (
-            <Link href={`/book/${service.id}?week=${jstDate(slot.start_at)}`} className="block text-primary underline">
+            <Link href={`/book/${service.id}?type=${type}&week=${jstDate(slot.start_at)}`} className="block text-primary underline">
               空き時間を選び直す
             </Link>
           ) : null}
         </div>
       ) : null}
       <dl className="divide-y divide-line rounded-xl border border-line bg-surface">
+        <Row label="区分" value={CUSTOMER_TYPE_LABEL[type]} />
         <Row label="メニュー" value={service.name} />
         <Row label="予約日" value={formatDate(jstDate(slot.start_at), true)} />
         <Row label="時間" value={formatTimeRange(slot.start_at, slot.end_at)} note={`施術時間 ${service.duration_minutes}分`} />
@@ -140,6 +142,7 @@ export function BookingForm({ service, slot }: { service: PublicServiceRow; slot
       <form action={action} className="mt-5 space-y-3">
         <input type="hidden" name="serviceId" value={service.id} />
         <input type="hidden" name="startAt" value={slot.start_at} />
+        <input type="hidden" name="customerType" value={type} />
         <input type="hidden" name="customerName" value={values.customerName} />
         <input type="hidden" name="customerPhone" value={values.customerPhone} />
         <input type="hidden" name="customerEmail" value={values.customerEmail} />
@@ -162,9 +165,11 @@ export function BookingForm({ service, slot }: { service: PublicServiceRow; slot
   );
 }
 
-function Summary({ service, slot }: { service: PublicServiceRow; slot: SlotRow }) {
+function Summary({ service, slot, type }: { service: PublicServiceRow; slot: SlotRow; type: CustomerType }) {
   return (
     <dl className="mb-4 grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1 rounded-xl border border-line bg-surface px-4 py-3 text-sm">
+      <dt className="text-ink-muted">区分</dt>
+      <dd className="font-medium">{CUSTOMER_TYPE_LABEL[type]}</dd>
       <dt className="text-ink-muted">メニュー</dt>
       <dd className="font-medium">
         {service.name}（{service.duration_minutes}分・{formatPrice(service.price)}）

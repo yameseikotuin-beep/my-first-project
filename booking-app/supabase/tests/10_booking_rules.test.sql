@@ -275,4 +275,53 @@ update public.app_settings set booking_start_date = null;
 set local role anon;
 select tests.ok(cardinality(tests.slots('肩こり整体', tests.monday())) > 0, '受付開始日を空欄にすると制限がなくなる');
 
+-- 「はじめての方」「通院中の方」の入り口（メニューの対象と予約の区分）
+reset role;
+delete from public.bookings;
+update public.app_settings set booking_start_date = null, max_active_bookings_per_phone = 20, use_practitioners = false;
+update public.rooms set is_active = true;
+update public.services set audience = 'new' where name = '慢性痛改善整体';
+update public.services set audience = 'returning' where name = '肩甲骨はがし';
+set local role anon;
+select tests.ok(
+  (select audience = 'new' from public.get_public_services() where name = '慢性痛改善整体')
+  and (select audience = 'all' from public.get_public_services() where name = '肩こり整体'),
+  'メニュー一覧に対象（はじめての方／通院中の方／両方）が含まれる');
+select tests.ok(
+  (select count(*) = 1 from public.create_booking(tests.svc('慢性痛改善整体'), tests.at(tests.monday() + 7, '09:00'), '初来院', '09050000001', '', 'new1@example.com', 'new')),
+  'はじめての方向けメニューを、はじめての方として予約できる');
+select tests.throws(
+  $$select * from public.create_booking(tests.svc('慢性痛改善整体'), tests.at(tests.monday() + 7, '10:00'), '通院中', '09050000002', '', 'r@example.com', 'returning')$$,
+  'SERVICE_UNAVAILABLE', 'はじめての方向けメニューは、通院中の方として予約できない');
+select tests.throws(
+  $$select * from public.create_booking(tests.svc('肩甲骨はがし'), tests.at(tests.monday() + 7, '10:00'), '初来院', '09050000003', '', 'n@example.com', 'new')$$,
+  'SERVICE_UNAVAILABLE', '通院中の方向けメニューは、はじめての方として予約できない');
+select tests.ok(
+  (select count(*) = 1 from public.create_booking(tests.svc('肩こり整体'), tests.at(tests.monday() + 7, '11:00'), '通院中', '09050000004', '', 'r2@example.com', 'returning')),
+  '両方向けのメニューは、どちらの区分でも予約できる');
+select tests.throws(
+  $$select * from public.create_booking(tests.svc('肩こり整体'), tests.at(tests.monday() + 7, '13:00'), '不正', '09050000005', '', 'x@example.com', 'vip')$$,
+  'INVALID_INPUT', '区分は「はじめて」「通院中」以外は受け付けない');
+select tests.ok(
+  (select count(*) = 1 from public.create_booking(tests.svc('肩こり整体'), tests.at(tests.monday() + 7, '14:00'), '旧アプリ', '09050000006', '', 'o@example.com')),
+  '区分を送らない呼び出し（更新前のアプリ）も受け付ける');
+reset role;
+select tests.ok((select customer_type = 'new' from public.bookings where customer_name = '初来院'), '予約に区分（はじめて）が保存される');
+select tests.ok((select customer_type = 'returning' from public.bookings where customer_name = '通院中'), '予約に区分（通院中）が保存される');
+select tests.ok((select customer_type is null from public.bookings where customer_name = '旧アプリ'), '区分を送らない予約は未設定');
+select tests.login('00000000-0000-0000-0000-00000000000a');
+set local role authenticated;
+select tests.ok((select customer_type = 'new' from public.admin_booking_list where customer_name = '初来院'), '管理画面の予約一覧で区分を読める');
+select public.admin_save_booking((select id from public.bookings where customer_name = '旧アプリ'), tests.svc('肩こり整体'), tests.at(tests.monday() + 7, '14:00'),
+  '旧アプリ', '09050000006', '', null, null, 'confirmed', 'o@example.com', 'returning');
+select tests.ok((select customer_type = 'returning' from public.bookings where customer_name = '旧アプリ'), '管理画面で区分を設定できる');
+select public.admin_save_booking((select id from public.bookings where customer_name = '旧アプリ'), tests.svc('肩こり整体'), tests.at(tests.monday() + 7, '14:00'),
+  '旧アプリ（修正）', '09050000006', '', null, null, 'confirmed', 'o@example.com');
+select tests.ok((select customer_type = 'returning' from public.bookings where customer_phone = '09050000006'), '区分を送らない変更では区分はそのまま');
+select public.admin_save_booking((select id from public.bookings where customer_phone = '09050000006'), tests.svc('肩こり整体'), tests.at(tests.monday() + 7, '14:00'),
+  '旧アプリ', '09050000006', '', null, null, 'confirmed', 'o@example.com', '');
+select tests.ok((select customer_type is null from public.bookings where customer_phone = '09050000006'), '空欄を送ると区分を未設定に戻せる');
+select tests.ok(public.admin_save_booking(null, tests.svc('慢性痛改善整体'), tests.at(tests.monday() + 7, '15:00'), '電話 通院中', '0312345670', '', null, null, 'confirmed', '', 'returning') is not null,
+  '管理画面からは、メニューの対象と違う区分でも登録できる（電話予約の例外対応）');
+
 rollback;

@@ -6,6 +6,7 @@ import { PageTitle } from '@/components/ui/card';
 import { LinkButton } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { formatPrice } from '@/lib/time';
+import { AUDIENCE_LABEL } from '@/lib/customer-type';
 
 export const metadata: Metadata = { title: 'メニュー' };
 
@@ -33,8 +34,11 @@ export default async function ServicesPage({ searchParams }: PageProps<'/admin/s
                   {s.duration_minutes}分・{formatPrice(s.price)}
                 </span>
               </span>
-              <span className={`rounded-full px-2 py-0.5 text-xs ${s.is_active ? 'bg-primary-soft text-primary-strong' : 'bg-surface-muted text-ink-muted'}`}>
-                {s.is_active ? '受付中' : '受付停止'}
+              <span className="flex shrink-0 gap-1">
+                <span className="rounded-full border border-line px-2 py-0.5 text-xs text-ink-muted">{AUDIENCE_LABEL[s.audience]}</span>
+                <span className={`rounded-full px-2 py-0.5 text-xs ${s.is_active ? 'bg-primary-soft text-primary-strong' : 'bg-surface-muted text-ink-muted'}`}>
+                  {s.is_active ? '受付中' : '受付停止'}
+                </span>
               </span>
             </Link>
           </li>

@@ -7,6 +7,8 @@ import { Notice } from '@/components/ui/notice';
 import { LinkButton } from '@/components/ui/button';
 import { addDays, formatDate, isDateString, jstTime, weekdayOf, WEEKDAY_LABELS } from '@/lib/time';
 import { uuidSchema } from '@/lib/validation/schemas';
+import { redirect } from 'next/navigation';
+import { isServiceFor, parseCustomerType } from '@/lib/customer-type';
 
 export const metadata: Metadata = { title: '日時の選択' };
 
@@ -19,6 +21,10 @@ export default async function DateTimePage({ params, searchParams }: PageProps<'
   if (!uuidSchema.safeParse(serviceId).success) notFound();
   const [info, service] = await Promise.all([getPublicInfo(), getPublicService(serviceId)]);
   if (!info || !service) notFound();
+  // 「はじめての方」「通院中の方」のどちらから来たか。分からなければ入り口に戻す
+  const type = parseCustomerType(sp.type);
+  if (!type) redirect('/');
+  if (!isServiceFor(service.audience, type)) redirect(`/menu/${type}`);
 
   // 選べる期間：今日（受付開始日が先ならその日）から、受付可能な期間の最終日まで
   const today = info.today;
@@ -53,6 +59,7 @@ export default async function DateTimePage({ params, searchParams }: PageProps<'
   const rows = [...times].sort();
 
   const base = `/book/${serviceId}`;
+  const q = `type=${type}`;
   const prevWeek = weekStart > firstDay ? (addDays(weekStart, -DAYS_PER_WEEK) < firstDay ? firstDay : addDays(weekStart, -DAYS_PER_WEEK)) : null;
   const nextWeek = addDays(weekStart, DAYS_PER_WEEK) <= lastDay ? addDays(weekStart, DAYS_PER_WEEK) : null;
   const short = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
@@ -60,7 +67,7 @@ export default async function DateTimePage({ params, searchParams }: PageProps<'
   const weekNav = (position: 'top' | 'bottom') => (
     <nav aria-label={position === 'top' ? '週の移動' : '週の移動（下）'} className="flex items-center justify-between gap-2">
       {prevWeek ? (
-        <Link href={`${base}?week=${prevWeek}`} className="flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-primary">
+        <Link href={`${base}?${q}&week=${prevWeek}`} className="flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-primary">
           ‹ 前の週
         </Link>
       ) : (
@@ -72,7 +79,7 @@ export default async function DateTimePage({ params, searchParams }: PageProps<'
         {short(weekStart)}({WEEKDAY_LABELS[weekdayOf(weekStart)]})〜{short(weekEnd)}({WEEKDAY_LABELS[weekdayOf(weekEnd)]})
       </span>
       {nextWeek ? (
-        <Link href={`${base}?week=${nextWeek}`} className="flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-primary">
+        <Link href={`${base}?${q}&week=${nextWeek}`} className="flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-primary">
           次の週 ›
         </Link>
       ) : (
@@ -86,7 +93,7 @@ export default async function DateTimePage({ params, searchParams }: PageProps<'
   return (
     <>
       <StepBar current={2} />
-      <Selection service={service} />
+      <Selection service={service} type={type} />
       <h1 className="mb-1 text-xl font-bold">日時を選んでください</h1>
       <p className="mb-3 text-sm text-ink-muted">
         ◯ の日時を押すと、お客様情報の入力に進みます（施術時間 {service.duration_minutes}分）。
@@ -134,7 +141,7 @@ export default async function DateTimePage({ params, searchParams }: PageProps<'
                     return (
                       <td key={d} className="border border-line p-0">
                         <Link
-                          href={`${base}/confirm?start=${encodeURIComponent(startAt)}`}
+                          href={`${base}/confirm?${q}&start=${encodeURIComponent(startAt)}`}
                           aria-label={`${formatDate(d)} ${t}`}
                           className="flex h-11 items-center justify-center bg-surface text-lg font-bold text-primary hover:bg-primary-soft active:bg-primary-soft"
                         >
@@ -164,7 +171,7 @@ export default async function DateTimePage({ params, searchParams }: PageProps<'
       {rows.length > 0 ? <div className="mt-3">{weekNav('bottom')}</div> : null}
 
       <div className="mt-6">
-        <LinkButton href="/" variant="secondary" className="w-full">
+        <LinkButton href={`/menu/${type}`} variant="secondary" className="w-full">
           メニューを選び直す
         </LinkButton>
       </div>

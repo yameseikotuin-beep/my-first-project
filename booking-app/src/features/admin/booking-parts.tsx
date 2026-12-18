@@ -1,8 +1,22 @@
 import Link from 'next/link';
 import type { AdminBookingListRow, BookingStatus } from '@/lib/supabase/database.types';
 import { formatPrice, formatTimeRange } from '@/lib/time';
+import { CUSTOMER_TYPE_SHORT, type CustomerType } from '@/lib/customer-type';
 
 export { formatPhone } from '@/lib/phone';
+
+/** 予約の区分（新規／通院中）の目印 */
+export function CustomerTypeBadge({ type }: { type: CustomerType }) {
+  return (
+    <span
+      className={`ml-2 inline-block whitespace-nowrap rounded px-1.5 py-0.5 align-middle text-xs font-bold ${
+        type === 'new' ? 'bg-warning-soft text-warning' : 'bg-surface-muted text-ink-muted'
+      }`}
+    >
+      {CUSTOMER_TYPE_SHORT[type]}
+    </span>
+  );
+}
 
 export const STATUS_LABEL: Record<BookingStatus, string> = { confirmed: '予約確定', cancelled: 'キャンセル' };
 
@@ -40,6 +54,7 @@ export function BookingList({ bookings, showDate = false, usePractitioners }: {
             <span className="min-w-0">
               <span className="font-medium">{b.customer_name}</span>
               <span className="ml-2 text-sm text-ink-muted">{b.service_name}</span>
+              {b.customer_type ? <CustomerTypeBadge type={b.customer_type} /> : null}
               <span className="block text-sm text-ink-muted">
                 {b.room_name}
                 {usePractitioners && b.practitioner_name ? `／${b.practitioner_name}` : ''}

@@ -50,6 +50,7 @@ export async function saveService(_prev: FormState, formData: FormData): Promise
     price: v.price,
     sort_order: v.sortOrder,
     is_active: v.isActive,
+    audience: v.audience,
   };
   let serviceId: string;
   if (validId(id)) {

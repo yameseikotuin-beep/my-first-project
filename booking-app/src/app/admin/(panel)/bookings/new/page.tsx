@@ -25,6 +25,7 @@ export default async function NewBookingPage({ searchParams }: PageProps<'/admin
           customerName: '',
           customerPhone: '',
           customerEmail: '',
+          customerType: '',
           notes: '',
           roomId: '',
           practitionerId: '',
