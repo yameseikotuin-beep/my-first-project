@@ -27,6 +27,7 @@ test('入り口（はじめての方／通院中の方）からメニューを�
   await expectNoHorizontalOverflow(page);
   await page.getByRole('link', { name: /はじめての方/ }).click();
   await expect(page.getByRole('heading', { name: 'メニューを選んでください' })).toBeVisible();
+  await expect(page.getByText(/円|施術時間/)).toHaveCount(0); // メニューに料金・施術時間を表示しない
   for (const name of ['慢性痛改善整体', '肩こり整体', '腰痛整体', '肩甲骨はがし', '骨盤起こし整体', '姿勢改善整体']) {
     await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible();
   }
@@ -34,7 +35,9 @@ test('入り口（はじめての方／通院中の方）からメニューを�
   await expectNoHorizontalOverflow(page);
   await page.getByRole('link', { name: /肩こり整体/ }).click();
   await expect(page.getByRole('heading', { name: '日時を選んでください' })).toBeVisible();
-  await expect(page.getByText('肩こり整体（40分・4,400円）')).toBeVisible();
+  await expect(page.getByText('肩こり整体', { exact: true })).toBeVisible();
+  // お客様の画面には施術時間・料金を表示しない
+  await expect(page.getByText(/4,400円|40分|施術時間/)).toHaveCount(0);
   await expect(page.getByText('はじめての方', { exact: true })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
@@ -136,7 +139,7 @@ test('予約の流れ：入力の検証 → 確認 → 確定 → 予約番号�
   await expect(page.getByRole('heading', { name: '予約内容の確認' })).toBeVisible();
   await expect(page.getByText('肩こり整体', { exact: true })).toBeVisible();
   await expect(page.getByText('10:00〜10:40')).toBeVisible();
-  await expect(page.getByText('4,400円')).toBeVisible();
+  await expect(page.getByText(/4,400円|料金|施術時間/)).toHaveCount(0);
   await expect(page.getByText('山田 太郎')).toBeVisible();
   await expect(page.getByText('右肩が痛みます')).toBeVisible();
   await expect(page.getByText('Yamada@Example.com')).toBeVisible();

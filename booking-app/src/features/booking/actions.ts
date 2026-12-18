@@ -79,7 +79,7 @@ export async function submitBooking(_prev: BookingFormState, formData: FormData)
   ]).catch(() => [false]);
   result.booking.mailSent = customerSent;
 
-  // 完了画面に表示する内容（予約番号・メニュー・日時・料金だけ。氏名・電話番号・メールアドレスは含めない）
+  // 完了画面に表示する内容（予約番号・メニュー・日時。氏名・電話番号・メールアドレスは含めない）
   const cookieStore = await cookies();
   cookieStore.set(COMPLETE_COOKIE, encodeCompleted(result.booking), {
     httpOnly: true,

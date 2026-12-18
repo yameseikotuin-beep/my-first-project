@@ -4,7 +4,6 @@ import type { Metadata } from 'next';
 import { getPublicInfo, getPublicServices } from '@/lib/public-data';
 import { StepBar } from '@/features/booking/steps';
 import { Notice } from '@/components/ui/notice';
-import { formatPrice } from '@/lib/time';
 import { CUSTOMER_TYPE_LABEL, isServiceFor, parseCustomerType } from '@/lib/customer-type';
 
 export const metadata: Metadata = { title: 'メニューの選択' };
@@ -33,11 +32,7 @@ export default async function MenuPage({ params }: PageProps<'/menu/[type]'>) {
                 href={`/book/${s.id}?type=${type}`}
                 className="block rounded-xl border border-line bg-surface p-4 hover:border-primary active:bg-primary-soft"
               >
-                <span className="flex items-baseline justify-between gap-3">
-                  <span className="text-lg font-bold">{s.name}</span>
-                  <span className="shrink-0 font-bold text-primary">{formatPrice(s.price)}</span>
-                </span>
-                <span className="mt-0.5 block text-sm text-ink-muted">施術時間 {s.duration_minutes}分</span>
+                <span className="block text-lg font-bold">{s.name}</span>
                 {s.description ? <span className="mt-2 block text-[0.95rem]">{s.description}</span> : null}
               </Link>
             </li>

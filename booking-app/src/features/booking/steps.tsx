@@ -1,4 +1,4 @@
-import { formatDate, formatPrice, formatTimeRange, jstDate } from '@/lib/time';
+import { formatDate, formatTimeRange, jstDate } from '@/lib/time';
 import type { PublicServiceRow } from '@/lib/supabase/database.types';
 import { CUSTOMER_TYPE_LABEL, type CustomerType } from '@/lib/customer-type';
 
@@ -49,9 +49,7 @@ export function Selection({
       <dt className="text-ink-muted">区分</dt>
       <dd className="font-medium">{CUSTOMER_TYPE_LABEL[type]}</dd>
       <dt className="text-ink-muted">メニュー</dt>
-      <dd className="font-medium">
-        {service.name}（{service.duration_minutes}分・{formatPrice(service.price)}）
-      </dd>
+      <dd className="font-medium">{service.name}</dd>
       {day ? (
         <>
           <dt className="text-ink-muted">日付</dt>

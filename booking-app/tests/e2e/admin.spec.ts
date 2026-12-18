@@ -172,8 +172,11 @@ test('メニュー管理：追加したメニューが予約画面に表示さ�
   await expect(page.getByRole('link', { name: /E2E 首こり整体/ })).toBeVisible();
 
   await page.goto('/menu/new');
-  await expect(page.getByRole('link', { name: /E2E 首こり整体/ })).toContainText('5,000円');
-  await expect(page.getByRole('link', { name: /E2E 首こり整体/ })).toContainText('50分');
+  await expect(page.getByRole('link', { name: /E2E 首こり整体/ })).toContainText('テスト用のメニュー');
+  // お客様の画面には料金・施術時間を表示しない（設定は管理画面で保存されている）
+  await expect(page.getByRole('link', { name: /E2E 首こり整体/ })).not.toContainText('5,000円');
+  await expect(page.getByRole('link', { name: /E2E 首こり整体/ })).not.toContainText('50分');
+  expect(await sql(`select 1 from public.services where name = 'E2E 首こり整体' and price = 5000 and duration_minutes = 50`)).toHaveLength(1);
 
   await page.goto('/admin/services');
   await page.getByRole('link', { name: /E2E 首こり整体/ }).click();
