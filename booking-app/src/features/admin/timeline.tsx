@@ -5,7 +5,21 @@ import { STATUS_LABEL } from './booking-parts';
 
 export type TimelineColumn = { key: string; label: string; sub?: string; href?: string; bookings: AdminBookingListRow[] };
 
-const PX_PER_MIN = 1.6;
+// 1分あたりの高さ（px）。予約の中身が見切れないよう、表示する予約のうち一番短いものに合わせて決める
+const MIN_PX_PER_MIN = 1.6;
+const MAX_PX_PER_MIN = 6;
+const LINE_PX = 17; // text-xs・leading-snug の1行の高さ
+const BLOCK_PADDING_PX = 8; // 上下の余白と枠線
+
+function pxPerMinute(columns: TimelineColumn[], lines: number): number {
+  const durations = columns
+    .flatMap((c) => c.bookings)
+    .map((b) => minutesOf(b.end_at) - minutesOf(b.start_at))
+    .filter((d) => d > 0);
+  if (durations.length === 0) return MIN_PX_PER_MIN;
+  const needed = (lines * LINE_PX + BLOCK_PADDING_PX) / Math.min(...durations);
+  return Math.min(MAX_PX_PER_MIN, Math.max(MIN_PX_PER_MIN, needed));
+}
 
 function minutesOf(iso: string): number {
   const [h, m] = jstTime(iso).split(':').map(Number);
@@ -43,6 +57,9 @@ export function Timeline({
   usePractitioners: boolean;
   showRoom: boolean;
 }) {
+  // 予約の枠に出す行数：時刻・お名前・メニュー（＋週別ではスペース、施術者を管理していれば担当）
+  const lines = 3 + (showRoom ? 1 : 0) + (usePractitioners ? 1 : 0);
+  const PX_PER_MIN = pxPerMinute(columns, lines);
   const startMin = startHour * 60;
   const height = (endHour - startHour) * 60 * PX_PER_MIN;
   const hours = Array.from({ length: endHour - startHour + 1 }, (_, i) => startHour + i);
@@ -93,7 +110,7 @@ export function Timeline({
                       }`}
                       style={{ top, height: h, left: `calc(${(lane / lanes) * 100}% + 2px)`, width: `calc(${100 / lanes}% - 4px)` }}
                     >
-                      <span className="block font-bold tabular-nums">
+                      <span className="block truncate font-bold tabular-nums">
                         {jstTime(b.start_at)}〜{jstTime(b.end_at)}
                         {cancelled ? ' キャンセル' : ''}
                       </span>

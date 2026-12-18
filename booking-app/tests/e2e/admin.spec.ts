@@ -353,3 +353,24 @@ test('メニューの表示する入り口と、予約の区分（新規／通�
   await page.getByRole('button', { name: '変更を保存する' }).click();
   await expect.poll(async () => (await sql<{ t: string }>(`select customer_type as t from public.bookings where customer_name = '電話 通院'`))[0].t).toBe('returning');
 });
+
+test('予約カレンダー：短い予約（15分）でも予約内容が見切れない', async ({ page }) => {
+  const monday = await testMonday();
+  await sql(`insert into public.services (name, duration_minutes, price) values ('E2E 15分コース', 15, 0)`);
+  for (const [t, n] of [['09:00', '短時間 一'], ['09:15', '短時間 二']]) {
+    await sqlAsAnon(
+      `select * from public.create_booking($1, ($2::date + $3::time) at time zone 'Asia/Tokyo', $4, '090' || floor(random() * 89999999 + 10000000)::text, '', null, 'new')`,
+      [await serviceId('E2E 15分コース'), monday, t, n],
+    );
+  }
+  await login(page);
+  for (const view of ['day', 'week']) {
+    await page.goto(`/admin/calendar?view=${view}&date=${monday}`);
+    for (const name of ['短時間 一', '短時間 二']) {
+      const block = page.getByRole('link', { name: new RegExp(name) });
+      await expect(block).toContainText('E2E 15分コース');
+      const clipped = await block.evaluate((el) => el.scrollHeight > el.clientHeight + 1);
+      expect(clipped, `${view} ${name}`).toBe(false);
+    }
+  }
+});
