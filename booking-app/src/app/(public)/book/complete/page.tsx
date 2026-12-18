@@ -4,7 +4,7 @@ import { StepBar } from '@/features/booking/steps';
 import { COMPLETE_COOKIE, decodeCompleted } from '@/features/booking/completed';
 import { Notice } from '@/components/ui/notice';
 import { LinkButton } from '@/components/ui/button';
-import { formatDate, formatTimeRange, jstDate } from '@/lib/time';
+import { formatDate, jstDate, jstTime } from '@/lib/time';
 
 export const metadata: Metadata = { title: '予約完了' };
 
@@ -52,7 +52,7 @@ export default async function CompletePage() {
             <dd className="font-medium">
               {formatDate(jstDate(booking.startAt), true)}
               <br />
-              {formatTimeRange(booking.startAt, booking.endAt)}
+              {jstTime(booking.startAt)}〜
             </dd>
           </div>
         </dl>
