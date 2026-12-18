@@ -39,21 +39,14 @@ const emailFormat = z
   .transform((v) => v.toLowerCase())
   .refine((v) => v === '' || z.email().safeParse(v).success, 'メールアドレスの形式が正しくありません');
 
-/** メールアドレス（任意）。管理画面からの登録で使う */
+/** メールアドレス（任意） */
 export const optionalEmailSchema = emailFormat.default('');
 
-/** メールアドレス（必須）。WEB 予約で使う */
-export const requiredEmailSchema = z
-  .string({ error: 'メールアドレスを入力してください' })
-  .trim()
-  .min(1, 'メールアドレスを入力してください')
-  .pipe(emailFormat);
-
-/** WEB 予約のお客様情報（メールアドレス必須） */
+/** WEB 予約のお客様情報（メールアドレスは任意） */
 export const customerSchema = z.object({
   customerName: customerNameSchema,
   customerPhone: phoneSchema,
-  customerEmail: requiredEmailSchema,
+  customerEmail: optionalEmailSchema,
   notes: notesSchema,
 });
 export type CustomerInput = z.infer<typeof customerSchema>;

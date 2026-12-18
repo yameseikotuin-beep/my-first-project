@@ -43,7 +43,8 @@ export async function submitBooking(_prev: BookingFormState, formData: FormData)
       p_customer_name: v.customerName,
       p_customer_phone: v.customerPhone,
       p_notes: v.notes,
-      p_customer_email: v.customerEmail,
+      // メールアドレスは任意。空欄は null で送る（データベースの関数は null なら必須の確認をしない）
+      p_customer_email: v.customerEmail || null,
       p_customer_type: v.customerType,
     });
     result = interpretCreateBooking(response);
