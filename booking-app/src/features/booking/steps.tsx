@@ -1,4 +1,4 @@
-import { formatDate, formatTimeRange, jstDate } from '@/lib/time';
+import { formatDate, jstDate, jstTime } from '@/lib/time';
 import type { PublicServiceRow } from '@/lib/supabase/database.types';
 import { CUSTOMER_TYPE_LABEL, type CustomerType } from '@/lib/customer-type';
 
@@ -59,7 +59,7 @@ export function Selection({
       {slot ? (
         <>
           <dt className="text-ink-muted">時間</dt>
-          <dd className="font-medium">{formatTimeRange(slot.start_at, slot.end_at)}</dd>
+          <dd className="font-medium">{jstTime(slot.start_at)}〜</dd>
         </>
       ) : null}
     </dl>

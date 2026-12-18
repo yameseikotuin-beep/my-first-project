@@ -8,7 +8,7 @@ import { TextAreaField, TextField } from '@/components/ui/field';
 import { SubmitButton } from '@/components/ui/submit-button';
 import { Button, LinkButton } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
-import { formatDate, formatTimeRange, jstDate } from '@/lib/time';
+import { formatDate, jstDate, jstTime } from '@/lib/time';
 import type { PublicServiceRow, SlotRow } from '@/lib/supabase/database.types';
 import { StepBar } from './steps';
 import { CUSTOMER_TYPE_LABEL, type CustomerType } from '@/lib/customer-type';
@@ -132,7 +132,7 @@ export function BookingForm({ service, slot, type }: { service: PublicServiceRow
         <Row label="区分" value={CUSTOMER_TYPE_LABEL[type]} />
         <Row label="メニュー" value={service.name} />
         <Row label="予約日" value={formatDate(jstDate(slot.start_at), true)} />
-        <Row label="時間" value={formatTimeRange(slot.start_at, slot.end_at)} />
+        <Row label="時間" value={`${jstTime(slot.start_at)}〜`} />
         <Row label="お名前" value={values.customerName} />
         <Row label="電話番号" value={values.customerPhone} />
         <Row label="メールアドレス" value={values.customerEmail} />
@@ -173,7 +173,7 @@ function Summary({ service, slot, type }: { service: PublicServiceRow; slot: Slo
       <dd className="font-medium">{service.name}</dd>
       <dt className="text-ink-muted">日時</dt>
       <dd className="font-medium">
-        {formatDate(jstDate(slot.start_at), true)} {formatTimeRange(slot.start_at, slot.end_at)}
+        {formatDate(jstDate(slot.start_at), true)} {jstTime(slot.start_at)}〜
       </dd>
     </dl>
   );

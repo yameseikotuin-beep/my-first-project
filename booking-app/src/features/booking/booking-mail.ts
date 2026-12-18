@@ -1,4 +1,4 @@
-import { formatDate, formatPrice, formatTimeRange, jstDate } from '@/lib/time';
+import { formatDate, formatPrice, formatTimeRange, jstDate, jstTime } from '@/lib/time';
 import { formatPhone } from '@/lib/phone';
 import { CUSTOMER_TYPE_LABEL, CUSTOMER_TYPE_SHORT, type CustomerType } from '@/lib/customer-type';
 
@@ -20,6 +20,12 @@ export type BookingMailInput = {
   notes: string;
 };
 
+/** お客様向け：開始時刻だけ（施術時間が分からないように） */
+function startsAt(b: BookingMailInput) {
+  return `${formatDate(jstDate(b.startAt), true)} ${jstTime(b.startAt)}〜`;
+}
+
+/** 院向け：開始〜終了 */
 function when(b: BookingMailInput) {
   return `${formatDate(jstDate(b.startAt), true)} ${formatTimeRange(b.startAt, b.endAt)}`;
 }
@@ -33,7 +39,7 @@ export function customerConfirmationMail(b: BookingMailInput) {
     '',
     '――――――――――――――――',
     `予約番号：${b.bookingNumber}`,
-    `日時　　：${when(b)}`,
+    `日時　　：${startsAt(b)}`,
     `メニュー：${b.serviceName}`,
     '――――――――――――――――',
     '',

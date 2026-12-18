@@ -138,7 +138,8 @@ test('予約の流れ：入力の検証 → 確認 → 確定 → 予約番号�
   // 確認画面
   await expect(page.getByRole('heading', { name: '予約内容の確認' })).toBeVisible();
   await expect(page.getByText('肩こり整体', { exact: true })).toBeVisible();
-  await expect(page.getByText('10:00〜10:40')).toBeVisible();
+  await expect(page.getByText('10:00〜', { exact: true })).toBeVisible();
+  await expect(page.getByText(/10:40/)).toHaveCount(0); // 終了時刻は表示しない
   await expect(page.getByText(/4,400円|料金|施術時間/)).toHaveCount(0);
   await expect(page.getByText('山田 太郎')).toBeVisible();
   await expect(page.getByText('右肩が痛みます')).toBeVisible();
@@ -248,7 +249,8 @@ test('予約完了メール（お客様あて）と新しい予約の通知（�
   const customer = mails.find((m) => m.to.includes('mail.taro@example.com'))!;
   expect(customer.subject).toBe(`【テスト整骨院】ご予約を承りました（予約番号 ${number}）`);
   expect(customer.text).toContain('メール 太郎 様');
-  expect(customer.text).toContain('10:30〜11:10');
+  expect(customer.text).toContain('10:30〜');
+  expect(customer.text).not.toContain('11:10');
   expect(customer.text).toContain('03-0000-0000');
   expect(customer.text).not.toContain('腰も少し痛い');
   expect(customer.headers).toMatch(/^From: .*sender@example\.test/m);

@@ -20,7 +20,8 @@ describe('予約完了メール（お客様あて）', () => {
     const m = customerConfirmationMail(b);
     expect(m.subject).toBe('【八女鍼灸整骨院】ご予約を承りました（予約番号 261109-AB7K）');
     expect(m.text).toContain('山田 太郎 様');
-    expect(m.text).toContain('2026年11月9日(月) 10:00〜10:40');
+    expect(m.text).toContain('2026年11月9日(月) 10:00〜');
+    expect(m.text).not.toContain('10:40'); // 終了時刻（施術時間が分かる）は載せない
     expect(m.text).toContain('肩こり整体');
     expect(m.text).not.toContain('4,400円');
     expect(m.text).not.toContain('料金');
@@ -42,6 +43,7 @@ describe('新しい予約の通知（院あて）', () => {
     expect(m.text).toContain('右肩が痛みます');
     expect(m.text).toContain('https://clinic.example/admin/bookings?from=2026-11-09');
     expect(m.text).toContain('区分　　：未設定');
+    expect(m.text).toContain('2026年11月9日(月) 10:00〜10:40'); // 院あてには終了時刻も載せる
   });
   it('はじめての方／通院中の方の区分を件名と本文に入れる', () => {
     const m = clinicNotificationMail({ ...b, customerType: 'new' }, 'https://clinic.example/admin');
