@@ -9,6 +9,7 @@ import { addDays, formatDate, isDateString, jstTime, weekdayOf, WEEKDAY_LABELS }
 import { uuidSchema } from '@/lib/validation/schemas';
 import { redirect } from 'next/navigation';
 import { isServiceFor, parseCustomerType } from '@/lib/customer-type';
+import { NO_NOMINATION, nominationLabel, resolveNomination } from '@/features/booking/nomination';
 
 export const metadata: Metadata = { title: '日時の選択' };
 
@@ -26,6 +27,42 @@ export default async function DateTimePage({ params, searchParams }: PageProps<'
   if (!type) redirect('/');
   if (!isServiceFor(service.audience, type)) redirect(`/menu/${type}`);
 
+  // 通院中の方は、日時の前に担当者を選ぶ（施術者の管理を使っているときだけ）
+  const nomination = await resolveNomination(serviceId, type, sp.p);
+  if (nomination.enabled && !nomination.chosen) {
+    const choose = (p: string) => `/book/${serviceId}?type=${type}&p=${p}`;
+    const item = 'flex min-h-12 items-center justify-between rounded-xl border border-line bg-surface px-4 py-3 font-medium hover:border-primary';
+    return (
+      <>
+        <StepBar current={2} />
+        <Selection service={service} type={type} />
+        <h1 className="mb-1 text-xl font-bold">担当者を選んでください</h1>
+        <p className="mb-3 text-sm text-ink-muted">ご希望の担当者がいなければ「指名なし」を選んでください。</p>
+        <ul className="space-y-2">
+          <li>
+            <Link href={choose(NO_NOMINATION)} className={item}>
+              <span>指名なし</span>
+              <span className="text-sm font-normal text-ink-muted">空いている担当者</span>
+            </Link>
+          </li>
+          {nomination.practitioners.map((p) => (
+            <li key={p.id}>
+              <Link href={choose(p.id)} className={item}>
+                {p.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-6">
+          <LinkButton href={`/menu/${type}`} variant="secondary" className="w-full">
+            メニューを選び直す
+          </LinkButton>
+        </div>
+      </>
+    );
+  }
+  const practitionerId = nomination.enabled && nomination.chosen ? (nomination.practitioner?.id ?? null) : null;
+
   // 選べる期間：今日（受付開始日が先ならその日）から、受付可能な期間の最終日まで
   const today = info.today;
   const firstDay = info.booking_start_date && info.booking_start_date > today ? info.booking_start_date : today;
@@ -41,7 +78,7 @@ export default async function DateTimePage({ params, searchParams }: PageProps<'
 
   const [openDays, slotsByDay] = await Promise.all([
     getOpenDays(weekStart, weekEnd),
-    Promise.all(days.map((d) => getAvailableSlots(serviceId, d))),
+    Promise.all(days.map((d) => getAvailableSlots(serviceId, d, practitionerId))),
   ]);
 
   // 行（時刻）：この週のどこかで予約できる開始時刻
@@ -59,7 +96,7 @@ export default async function DateTimePage({ params, searchParams }: PageProps<'
   const rows = [...times].sort();
 
   const base = `/book/${serviceId}`;
-  const q = `type=${type}`;
+  const q = `type=${type}${nomination.enabled && nomination.chosen ? nomination.query : ''}`;
   const prevWeek = weekStart > firstDay ? (addDays(weekStart, -DAYS_PER_WEEK) < firstDay ? firstDay : addDays(weekStart, -DAYS_PER_WEEK)) : null;
   const nextWeek = addDays(weekStart, DAYS_PER_WEEK) <= lastDay ? addDays(weekStart, DAYS_PER_WEEK) : null;
   const short = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
@@ -93,7 +130,7 @@ export default async function DateTimePage({ params, searchParams }: PageProps<'
   return (
     <>
       <StepBar current={2} />
-      <Selection service={service} type={type} />
+      <Selection service={service} type={type} practitioner={nominationLabel(nomination)} />
       <h1 className="mb-1 text-xl font-bold">日時を選んでください</h1>
       <p className="mb-3 text-sm text-ink-muted">
         ◯ の日時を押すと、お客様情報の入力に進みます。
@@ -170,7 +207,12 @@ export default async function DateTimePage({ params, searchParams }: PageProps<'
 
       {rows.length > 0 ? <div className="mt-3">{weekNav('bottom')}</div> : null}
 
-      <div className="mt-6">
+      <div className="mt-6 space-y-2">
+        {nomination.enabled ? (
+          <LinkButton href={`${base}?type=${type}`} variant="secondary" className="w-full">
+            担当者を選び直す
+          </LinkButton>
+        ) : null}
         <LinkButton href={`/menu/${type}`} variant="secondary" className="w-full">
           メニューを選び直す
         </LinkButton>

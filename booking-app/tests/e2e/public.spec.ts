@@ -360,3 +360,52 @@ test('メールアドレスなしでも予約でき、院あての通知だけ�
   expect(capturedMails()[0].to).toEqual(['clinic@example.test']);
   expect(capturedMails()[0].text).toContain('メール　：なし');
 });
+
+test('通院中の方は担当者を指名でき、担当者名はお客様の完了画面・メールに出ない', async ({ page }) => {
+  await sql(`update public.app_settings set use_practitioners = true, notify_emails = array['clinic@example.test']`);
+  await sql(`insert into public.practitioners (name, sort_order) values ('施術者A', 1), ('施術者B', 2)`);
+  const monday = await testMonday();
+  const svc = await serviceId('肩こり整体');
+
+  // はじめての方は担当者を選ばずに日時の選択へ進む
+  await page.goto(`/book/${svc}?type=new&week=${monday}`);
+  await expect(page.getByRole('heading', { name: '日時を選んでください' })).toBeVisible();
+
+  // 通院中の方は、先に担当者を選ぶ
+  await page.goto(`/book/${svc}?type=returning&week=${monday}`);
+  await expect(page.getByRole('heading', { name: '担当者を選んでください' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /指名なし/ })).toBeVisible();
+  await page.getByRole('link', { name: '施術者A' }).click();
+  await expect(page.getByRole('heading', { name: '日時を選んでください' })).toBeVisible();
+  await page.goto(`${page.url()}&week=${monday}`);
+  await slotLink(page, monday, '10:00').click();
+  await fillCustomer(page, '指名 花子', '090-4444-5555', 'shimei@example.com');
+  await page.getByRole('button', { name: '入力内容を確認する' }).click();
+  await expect(page.getByText('施術者A')).toBeVisible();
+  await page.getByRole('button', { name: 'この内容で予約を確定する' }).click();
+  await expect(page.getByText('ご予約が確定しました')).toBeVisible();
+  await expect(page.getByText('施術者A')).toHaveCount(0);
+
+  const [row] = await sql<{ nominated: boolean; name: string }>(
+    `select b.nominated, p.name from public.bookings b join public.practitioners p on p.id = b.practitioner_id where customer_name = '指名 花子'`,
+  );
+  expect(row).toEqual({ nominated: true, name: '施術者A' });
+  await expect.poll(() => capturedMails().length).toBe(2);
+  const customer = capturedMails().find((m) => m.to.includes('shimei@example.com'))!;
+  expect(customer.text).not.toContain('施術者A');
+  const clinic = capturedMails().find((m) => m.to.includes('clinic@example.test'))!;
+  expect(clinic.subject).toContain('【WEB予約・通院中・指名】');
+  expect(clinic.text).toContain('担当　　：施術者A（指名）');
+
+  // 施術者A の 10:00 は埋まったが、指名なしなら施術者B で予約できる
+  const [a] = await sql<{ id: string }>(`select id from public.practitioners where name = '施術者A'`);
+  await page.goto(`/book/${svc}?type=returning&p=${a.id}&week=${monday}`);
+  await expect(slotLink(page, monday, '10:00')).toHaveCount(0);
+  await page.goto(`/book/${svc}?type=returning&p=any&week=${monday}`);
+  await expect(slotLink(page, monday, '10:00')).toBeVisible();
+
+  // 施術者の管理を使わなくなったら、担当者の選択は出ない
+  await sql(`update public.app_settings set use_practitioners = false`);
+  await page.goto(`/book/${svc}?type=returning&week=${monday}`);
+  await expect(page.getByRole('heading', { name: '日時を選んでください' })).toBeVisible();
+});

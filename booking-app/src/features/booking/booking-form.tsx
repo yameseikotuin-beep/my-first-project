@@ -16,7 +16,24 @@ import { CUSTOMER_TYPE_LABEL, type CustomerType } from '@/lib/customer-type';
 type Values = { customerName: string; customerPhone: string; customerEmail: string; notes: string };
 
 // 手順4（お客様情報の入力）と手順5（予約内容の確認）。確定（手順6）はサーバーで行う。
-export function BookingForm({ service, slot, type }: { service: PublicServiceRow; slot: SlotRow; type: CustomerType }) {
+export function BookingForm({
+  service,
+  slot,
+  type,
+  practitionerId = null,
+  practitionerLabel,
+  backHref,
+}: {
+  service: PublicServiceRow;
+  slot: SlotRow;
+  type: CustomerType;
+  /** 指名した担当者（指名なし・指名を受け付けないときは null） */
+  practitionerId?: string | null;
+  /** 表示用：担当者名か「指名なし」（指名を受け付けないときは省略） */
+  practitionerLabel?: string;
+  /** 日時の選び直し先 */
+  backHref: string;
+}) {
   const [step, setStep] = useState<'input' | 'review'>('input');
   const [values, setValues] = useState<Values>({ customerName: '', customerPhone: '', customerEmail: '', notes: '' });
   const [errors, setErrors] = useState<Record<string, string[]>>({});
@@ -42,7 +59,7 @@ export function BookingForm({ service, slot, type }: { service: PublicServiceRow
     return (
       <>
         <StepBar current={3} />
-        <Summary service={service} slot={slot} type={type} />
+        <Summary service={service} slot={slot} type={type} practitioner={practitionerLabel} />
         <h1 className="mb-3 text-xl font-bold">お客様情報を入力してください</h1>
         {state.message ? (
           <div className="mb-4">
@@ -103,7 +120,7 @@ export function BookingForm({ service, slot, type }: { service: PublicServiceRow
           </Button>
         </form>
         <div className="mt-3">
-          <LinkButton href={`/book/${service.id}?type=${type}&week=${jstDate(slot.start_at)}`} variant="secondary" className="w-full">
+          <LinkButton href={backHref} variant="secondary" className="w-full">
             時間を選び直す
           </LinkButton>
         </div>
@@ -121,7 +138,7 @@ export function BookingForm({ service, slot, type }: { service: PublicServiceRow
             {state.message}
           </Notice>
           {state.kind === 'slot' ? (
-            <Link href={`/book/${service.id}?type=${type}&week=${jstDate(slot.start_at)}`} className="block text-primary underline">
+            <Link href={backHref} className="block text-primary underline">
               空き時間を選び直す
             </Link>
           ) : null}
@@ -130,6 +147,7 @@ export function BookingForm({ service, slot, type }: { service: PublicServiceRow
       <dl className="divide-y divide-line rounded-xl border border-line bg-surface">
         <Row label="区分" value={CUSTOMER_TYPE_LABEL[type]} />
         <Row label="メニュー" value={service.name} />
+        {practitionerLabel ? <Row label="担当" value={practitionerLabel} /> : null}
         <Row label="予約日" value={formatDate(jstDate(slot.start_at), true)} />
         <Row label="時間" value={`${jstTime(slot.start_at)}〜`} />
         <Row label="お名前" value={values.customerName} />
@@ -141,6 +159,7 @@ export function BookingForm({ service, slot, type }: { service: PublicServiceRow
         <input type="hidden" name="serviceId" value={service.id} />
         <input type="hidden" name="startAt" value={slot.start_at} />
         <input type="hidden" name="customerType" value={type} />
+        <input type="hidden" name="practitionerId" value={practitionerId ?? ''} />
         <input type="hidden" name="customerName" value={values.customerName} />
         <input type="hidden" name="customerPhone" value={values.customerPhone} />
         <input type="hidden" name="customerEmail" value={values.customerEmail} />
@@ -163,13 +182,29 @@ export function BookingForm({ service, slot, type }: { service: PublicServiceRow
   );
 }
 
-function Summary({ service, slot, type }: { service: PublicServiceRow; slot: SlotRow; type: CustomerType }) {
+function Summary({
+  service,
+  slot,
+  type,
+  practitioner,
+}: {
+  service: PublicServiceRow;
+  slot: SlotRow;
+  type: CustomerType;
+  practitioner?: string;
+}) {
   return (
     <dl className="mb-4 grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1 rounded-xl border border-line bg-surface px-4 py-3 text-sm">
       <dt className="text-ink-muted">区分</dt>
       <dd className="font-medium">{CUSTOMER_TYPE_LABEL[type]}</dd>
       <dt className="text-ink-muted">メニュー</dt>
       <dd className="font-medium">{service.name}</dd>
+      {practitioner ? (
+        <>
+          <dt className="text-ink-muted">担当</dt>
+          <dd className="font-medium">{practitioner}</dd>
+        </>
+      ) : null}
       <dt className="text-ink-muted">日時</dt>
       <dd className="font-medium">
         {formatDate(jstDate(slot.start_at), true)} {jstTime(slot.start_at)}〜

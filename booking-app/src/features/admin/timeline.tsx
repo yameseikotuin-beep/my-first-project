@@ -121,7 +121,7 @@ export function Timeline({
                       <span className="block truncate text-ink-muted">{b.service_name}</span>
                       {showRoom ? <span className="block truncate text-ink-muted">{b.room_name}</span> : null}
                       {usePractitioners && b.practitioner_name ? (
-                        <span className="block truncate text-ink-muted">担当：{b.practitioner_name}</span>
+                        <span className="block truncate text-ink-muted">担当：{b.practitioner_name}{b.nominated ? '（指名）' : ''}</span>
                       ) : null}
                     </Link>
                   );

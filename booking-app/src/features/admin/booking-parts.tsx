@@ -57,7 +57,7 @@ export function BookingList({ bookings, showDate = false, usePractitioners }: {
               {b.customer_type ? <CustomerTypeBadge type={b.customer_type} /> : null}
               <span className="block text-sm text-ink-muted">
                 {b.room_name}
-                {usePractitioners && b.practitioner_name ? `／${b.practitioner_name}` : ''}
+                {usePractitioners && b.practitioner_name ? `／${b.practitioner_name}${b.nominated ? '（指名）' : ''}` : ''}
                 {b.source === 'admin' ? '／電話・来店' : '／WEB'}
                 ／{formatPrice(b.price)}
               </span>

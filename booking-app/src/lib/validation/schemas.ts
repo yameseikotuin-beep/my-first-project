@@ -91,6 +91,8 @@ export const publicBookingSchema = customerSchema.extend({
   serviceId: uuidSchema,
   startAt: z.iso.datetime({ offset: true, error: '予約時間を選び直してください' }),
   customerType: z.enum(['new', 'returning'], { error: 'はじめからやり直してください' }),
+  // 指名した担当者（空欄は指名なし）
+  practitionerId: z.union([z.literal(''), uuidSchema], { error: 'はじめからやり直してください' }).optional().default(''),
   // いたずら対策の見えない入力欄（人は入力しない）
   website: z.string().max(0).optional().default(''),
 });

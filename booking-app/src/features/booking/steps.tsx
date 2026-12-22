@@ -37,11 +37,14 @@ export function Selection({
   type,
   date,
   slot,
+  practitioner,
 }: {
   service: PublicServiceRow;
   type: CustomerType;
   date?: string;
   slot?: { start_at: string; end_at: string };
+  /** 指名した担当者の名前か「指名なし」（指名を受け付けないときは省略） */
+  practitioner?: string;
 }) {
   const day = slot ? jstDate(slot.start_at) : date;
   return (
@@ -50,6 +53,12 @@ export function Selection({
       <dd className="font-medium">{CUSTOMER_TYPE_LABEL[type]}</dd>
       <dt className="text-ink-muted">メニュー</dt>
       <dd className="font-medium">{service.name}</dd>
+      {practitioner ? (
+        <>
+          <dt className="text-ink-muted">担当</dt>
+          <dd className="font-medium">{practitioner}</dd>
+        </>
+      ) : null}
       {day ? (
         <>
           <dt className="text-ink-muted">日付</dt>
