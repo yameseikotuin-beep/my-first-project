@@ -110,8 +110,9 @@
    | 4 | `supabase/migrations/20261028000100_booking_notifications.sql` | 通知メールの送り先の設定 | 同上 |
    | 5 | `supabase/migrations/20261216000000_booking_start_date.sql` | WEB予約を受け付ける最初の日 | 同上 |
    | 6 | `supabase/migrations/20261218000000_customer_type.sql` | 「はじめての方」「通院中の方」の入り口 | 同上 |
+   | 7 | `supabase/migrations/20261222000000_room_dates.sql` | 施術スペースを決まった日だけ使う設定 | 同上 |
 
-3. 確認：SQL Editor で次を実行し、すべての表の `rls` が `true` であること（14行）
+3. 確認：SQL Editor で次を実行し、すべての表の `rls` が `true` であること（15行）
    ```sql
    select relname as table_name, relrowsecurity as rls
    from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by 1;

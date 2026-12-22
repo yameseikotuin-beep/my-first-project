@@ -121,7 +121,21 @@ select tests.ok(
   'スペースの利用可能時間（個室1は月曜14:00〜18:00）が反映される');
 reset role;
 delete from public.room_hours;
+
+-- 使える日を限定したスペース（例：イベント日だけの臨時ベッド）
+insert into public.room_dates (room_id, available_date) values (tests.room('個室1'), tests.monday() + 7);
+set local role anon;
+select tests.ok(cardinality(tests.slots('肩こり整体', tests.monday())) = 0, '使える日を限定したスペースは、登録していない日には使えない');
+select tests.ok((tests.slots('肩こり整体', tests.monday() + 7))[1] = '09:00', '使える日を限定したスペースは、登録した日には使える');
+select tests.throws(
+  $$select * from public.create_booking(tests.svc('肩こり整体'), tests.at(tests.monday(), '14:00'), '山田', '09012345678')$$,
+  'SLOT_UNAVAILABLE', '登録していない日に、そのスペースで予約は入らない');
+reset role;
 update public.rooms set is_active = true;
+set local role anon;
+select tests.ok('14:00' = any (tests.slots('肩こり整体', tests.monday())), '日付の登録がないスペースは、これまでどおり毎日使える');
+reset role;
+delete from public.room_dates;
 set local role anon;
 
 -- 9. キャンセルすると枠が空く／7. 施術者の重複防止

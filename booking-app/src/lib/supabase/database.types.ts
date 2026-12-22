@@ -49,6 +49,7 @@ export type RoomRow = {
 };
 
 export type RoomHourRow = { id: string; room_id: string; weekday: number; start_time: string; end_time: string };
+export type RoomDateRow = { room_id: string; available_date: string; note: string };
 export type ServiceRoomRow = { service_id: string; room_id: string };
 
 export type PractitionerRow = RoomRow;
@@ -142,6 +143,7 @@ export type Database = {
       services: Table<ServiceRow, Opt<ServiceRow, 'id' | 'description' | 'is_active' | 'audience' | 'sort_order' | 'created_at' | 'updated_at'>>;
       rooms: Table<RoomRow, Opt<RoomRow, 'id' | 'is_active' | 'sort_order' | 'created_at' | 'updated_at'>>;
       room_hours: Table<RoomHourRow, Opt<RoomHourRow, 'id'>>;
+      room_dates: Table<RoomDateRow, Opt<RoomDateRow, 'note'>>;
       service_rooms: Table<ServiceRoomRow, ServiceRoomRow>;
       practitioners: Table<PractitionerRow, Opt<PractitionerRow, 'id' | 'is_active' | 'sort_order' | 'created_at' | 'updated_at'>>;
       practitioner_services: Table<PractitionerServiceRow, PractitionerServiceRow>;

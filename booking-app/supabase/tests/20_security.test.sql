@@ -21,6 +21,7 @@ select tests.throws('select * from public.services', 'permission denied', '未�
 select tests.throws('select * from public.app_settings', 'permission denied', '未ログインは設定を直接読めない');
 select tests.throws('select * from public.admins', 'permission denied', '未ログインは管理者の一覧を読めない');
 select tests.throws('select * from public.practitioners', 'permission denied', '未ログインは施術者を直接読めない');
+select tests.throws('select * from public.room_dates', 'permission denied', '未ログインはスペースの使える日を直接読めない');
 select tests.throws(
   $$insert into public.bookings (booking_number, customer_name, customer_phone, service_id, service_name, price, start_at, end_at, room_id, source)
     values ('x', 'x', '09000000000', tests.svc('肩こり整体'), 'x', 0, now(), now() + interval '1 hour', tests.room('施術ベッド1'), 'web')$$,

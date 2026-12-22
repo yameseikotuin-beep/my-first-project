@@ -225,6 +225,49 @@ test('施術スペース：利用停止にするとそのスペースを使う�
   await sql(`delete from public.rooms where name = '施術ベッド3'`);
 });
 
+test('施術スペース：使える日を限定した臨時ベッドは、その日だけ予約枠を増やす', async ({ page }) => {
+  const monday = await testMonday();
+  const nextMonday = await testMonday(1);
+  // 両日とも 10:00 の3スペースを埋める
+  for (const [i, day] of [monday, nextMonday].entries()) {
+    for (let n = 0; n < 3; n++) await webBooking('肩こり整体', day, '10:00', `満席${i}${n}`, `0901111${i}${n}00`);
+  }
+  await login(page);
+  await page.goto('/admin/rooms');
+  await page.getByLabel('スペース名').fill('E2E臨時ベッド');
+  await page.getByRole('button', { name: '追加する' }).click();
+  await expect(page.getByText('追加しました。')).toBeVisible();
+  await page.goto('/admin/rooms');
+  await page.getByRole('link', { name: /E2E臨時ベッド/ }).click();
+  await expect(page.getByText('登録されていないため、毎日（営業日）使えます。')).toBeVisible();
+  await page.getByLabel('日付').fill(monday);
+  await page.getByLabel('メモ').fill('イベント');
+  await page.getByRole('button', { name: '使える日を追加' }).click();
+  await expect(page.getByText('使える日を追加しました。')).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: 'イベント' })).toBeVisible();
+
+  // 一覧に使える日が表示される
+  await page.goto('/admin/rooms');
+  await expect(page.getByRole('link', { name: /E2E臨時ベッド/ })).toContainText('使える日：');
+
+  // 登録した日だけ 10:00 が空き、翌週の同じ曜日は満席のまま
+  const svc = await serviceId('肩こり整体');
+  await page.goto(`/book/${svc}?type=new&week=${monday}`);
+  await expect(slotLink(page, monday, '10:00')).toBeVisible();
+  await page.goto(`/book/${svc}?type=new&week=${nextMonday}`);
+  await expect(slotLink(page, nextMonday, '10:00')).toHaveCount(0);
+  await expect(slotLink(page, nextMonday, '09:00')).toBeVisible();
+
+  // 日付を削除すると、毎日使えるスペースに戻る
+  await page.goto('/admin/rooms');
+  await page.getByRole('link', { name: /E2E臨時ベッド/ }).click();
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('listitem').filter({ hasText: 'イベント' }).getByRole('button', { name: '削除' }).click();
+  await expect(page.getByText('登録されていないため、毎日（営業日）使えます。')).toBeVisible();
+  await page.goto(`/book/${svc}?type=new&week=${nextMonday}`);
+  await expect(slotLink(page, nextMonday, '10:00')).toBeVisible();
+});
+
 test('施術者管理：有効にすると施術者の空きも判定され、重複しない', async ({ page }) => {
   const monday = await testMonday();
   await login(page);

@@ -75,13 +75,27 @@ export function WeeklyRanges({ kind, ownerId, ranges, emptyText }: {
   );
 }
 
-export function ResourceList({ rows, base, emptyText }: { rows: RoomRow[]; base: string; emptyText: string }) {
+export function ResourceList({
+  rows,
+  base,
+  emptyText,
+  notes,
+}: {
+  rows: RoomRow[];
+  base: string;
+  emptyText: string;
+  /** 名前の横に出す補足（例：使える日を限定しているスペース） */
+  notes?: Record<string, string>;
+}) {
   return (
     <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
       {rows.map((r) => (
         <li key={r.id}>
           <Link href={`${base}/${r.id}`} className="flex items-center justify-between gap-2 px-4 py-3 hover:bg-surface-muted">
-            <span className="font-medium">{r.name}</span>
+            <span>
+              <span className="font-medium">{r.name}</span>
+              {notes?.[r.id] ? <span className="ml-2 text-sm text-ink-muted">{notes[r.id]}</span> : null}
+            </span>
             <span className={`rounded-full px-2 py-0.5 text-xs ${r.is_active ? 'bg-primary-soft text-primary-strong' : 'bg-surface-muted text-ink-muted'}`}>
               {r.is_active ? '利用可能' : '利用停止'}
             </span>
