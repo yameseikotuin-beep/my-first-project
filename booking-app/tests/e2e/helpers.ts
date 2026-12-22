@@ -34,6 +34,8 @@ export async function resetData() {
   await sql(`delete from public.bookings;
              delete from public.business_date_overrides;
              delete from public.service_rooms;
+             delete from public.room_dates;
+             delete from public.rooms where name like 'E2E%';
              update public.rooms set is_active = true;
              update public.services set is_active = true, audience = 'all';
              delete from public.services where name like 'E2E%';

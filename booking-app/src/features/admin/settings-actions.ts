@@ -204,6 +204,31 @@ export async function deleteDayOff(_prev: FormState, formData: FormData): Promis
   return done({ ok: true, message: '削除しました。' });
 }
 
+// 施術スペースを使える日（登録した日だけ使える）
+export async function addRoomDate(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const id = formData.get('id');
+  const date = dateSchema.safeParse(formData.get('availableDate'));
+  const note = String(formData.get('note') ?? '').trim().slice(0, 100);
+  if (!validId(id)) return { message: '見つかりません。' };
+  if (!date.success) return { message: '日付を選択してください。' };
+  const supabase = await createClient();
+  const { error } = await supabase.from('room_dates').insert({ room_id: id, available_date: date.data, note });
+  if (error) return error.code === '23505' ? { message: 'その日はすでに登録されています。' } : dbErrorState(error);
+  return done({ ok: true, message: '使える日を追加しました。' });
+}
+
+export async function deleteRoomDate(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const id = formData.get('id');
+  const date = dateSchema.safeParse(formData.get('availableDate'));
+  if (!validId(id) || !date.success) return { message: '見つかりません。' };
+  const supabase = await createClient();
+  const { error } = await supabase.from('room_dates').delete().eq('room_id', id).eq('available_date', date.data);
+  if (error) return dbErrorState(error);
+  return done({ ok: true, message: '削除しました。' });
+}
+
 // ---------------------------------------------------------------------
 // 営業時間・受付停止時間・特定日
 // ---------------------------------------------------------------------
