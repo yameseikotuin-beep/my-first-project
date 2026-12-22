@@ -104,6 +104,8 @@ export type BookingRow = {
   end_at: string;
   room_id: string;
   practitioner_id: string | null;
+  /** お客様が担当者を指名した予約か */
+  nominated: boolean;
   status: BookingStatus;
   source: BookingSource;
   cancelled_at: string | null;
@@ -132,7 +134,10 @@ export type CreatedBookingRow = {
   shop_name: string;
   shop_phone: string;
   notify_emails: string[];
+  practitioner_name: string | null;
+  nominated: boolean;
 };
+export type PublicPractitionerRow = { id: string; name: string };
 
 type Opt<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
 
@@ -162,7 +167,8 @@ export type Database = {
       get_public_info: { Args: Record<string, never>; Returns: PublicInfoRow[] };
       get_public_services: { Args: Record<string, never>; Returns: PublicServiceRow[] };
       get_public_open_days: { Args: { p_from: string; p_to: string }; Returns: { day: string; is_open: boolean }[] };
-      get_available_slots: { Args: { p_service_id: string; p_date: string }; Returns: SlotRow[] };
+      get_available_slots: { Args: { p_service_id: string; p_date: string; p_practitioner_id?: string | null }; Returns: SlotRow[] };
+      get_public_practitioners: { Args: { p_service_id: string }; Returns: PublicPractitionerRow[] };
       create_booking: {
         Args: {
           p_service_id: string;
@@ -172,6 +178,7 @@ export type Database = {
           p_notes?: string;
           p_customer_email?: string | null;
           p_customer_type?: 'new' | 'returning' | null;
+          p_practitioner_id?: string | null;
         };
         Returns: CreatedBookingRow[];
       };

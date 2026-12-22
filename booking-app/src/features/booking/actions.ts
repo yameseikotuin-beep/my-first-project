@@ -46,6 +46,8 @@ export async function submitBooking(_prev: BookingFormState, formData: FormData)
       // メールアドレスは任意。空欄は null で送る（データベースの関数は null なら必須の確認をしない）
       p_customer_email: v.customerEmail || null,
       p_customer_type: v.customerType,
+      // 担当者の指名は通院中の方だけ（データベースの関数でも確認する）
+      ...(v.practitionerId && v.customerType === 'returning' ? { p_practitioner_id: v.practitionerId } : {}),
     });
     result = interpretCreateBooking(response);
     row = Array.isArray(response.data) ? response.data[0] : undefined;
@@ -71,6 +73,8 @@ export async function submitBooking(_prev: BookingFormState, formData: FormData)
     customerPhone: v.customerPhone,
     customerEmail: v.customerEmail,
     customerType: v.customerType,
+    practitionerName: typeof row?.practitioner_name === 'string' ? row.practitioner_name : null,
+    nominated: row?.nominated === true,
     notes: v.notes,
   };
   const adminUrl = `${await siteOrigin()}/admin/bookings?from=${jstDate(b.startAt)}`;

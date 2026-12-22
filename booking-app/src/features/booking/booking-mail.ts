@@ -17,6 +17,10 @@ export type BookingMailInput = {
   customerEmail: string;
   /** 「はじめての方」「通院中の方」のどちらから予約したか */
   customerType?: CustomerType | null;
+  /** 割り当てた担当者（施術者の管理を使っていないときは null）。院あての通知にだけ載せる */
+  practitionerName?: string | null;
+  /** お客様が担当者を指名したか */
+  nominated?: boolean;
   notes: string;
 };
 
@@ -65,6 +69,7 @@ export function clinicNotificationMail(b: BookingMailInput, adminUrl: string) {
     `区分　　：${b.customerType ? CUSTOMER_TYPE_LABEL[b.customerType] : '未設定'}`,
     `日時　　：${when(b)}`,
     `メニュー：${b.serviceName}（${formatPrice(b.price)}）`,
+    ...(b.practitionerName ? [`担当　　：${b.practitionerName}（${b.nominated ? '指名' : '指名なし・自動割り当て'}）`] : []),
     `お名前　：${b.customerName} 様`,
     `電話番号：${formatPhone(b.customerPhone)}`,
     `メール　：${b.customerEmail || 'なし'}`,
@@ -77,7 +82,7 @@ export function clinicNotificationMail(b: BookingMailInput, adminUrl: string) {
   const d = jstDate(b.startAt);
   const shortDate = `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
   return {
-    subject: `【WEB予約${b.customerType ? `・${CUSTOMER_TYPE_SHORT[b.customerType]}` : ''}】${shortDate} ${formatTimeRange(b.startAt, b.endAt).split('〜')[0]} ${b.serviceName} ${b.customerName}様`,
+    subject: `【WEB予約${b.customerType ? `・${CUSTOMER_TYPE_SHORT[b.customerType]}` : ''}${b.nominated ? '・指名' : ''}】${shortDate} ${formatTimeRange(b.startAt, b.endAt).split('〜')[0]} ${b.serviceName} ${b.customerName}様`,
     text: lines.join('\n'),
   };
 }

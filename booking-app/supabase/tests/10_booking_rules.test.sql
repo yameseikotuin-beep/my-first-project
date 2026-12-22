@@ -193,6 +193,54 @@ update public.practitioners set is_active = true;
 delete from public.practitioner_services;
 update public.app_settings set use_practitioners = false;
 delete from public.bookings;
+-- 担当者の指名（通院中の方だけ）
+reset role;
+update public.app_settings set use_practitioners = true;
+set local role anon;
+select tests.ok((select count(*) = 2 from public.get_public_practitioners(tests.svc('肩こり整体'))), '指名できる担当者が表示される');
+select tests.ok(
+  (select practitioner_name = '施術者A' and nominated
+   from public.create_booking(tests.svc('肩こり整体'), tests.at(tests.monday(), '11:00'), '指名客', '09030000001', '', null, 'returning',
+                              (select id from public.get_public_practitioners(tests.svc('肩こり整体')) where name = '施術者A'))),
+  '担当者を指名して予約でき、担当者名と指名ありが返る');
+reset role;
+select tests.ok((select nominated and practitioner_id = (select id from public.practitioners where name = '施術者A')
+                 from public.bookings where customer_name = '指名客'), '指名した担当者が割り当てられ、指名ありとして保存される');
+set local role anon;
+select tests.ok(
+  (select count(*) = 0 from public.get_available_slots(tests.svc('肩こり整体'), tests.monday(), (select id from public.get_public_practitioners(tests.svc('肩こり整体')) where name = '施術者A'))
+   where start_at = tests.at(tests.monday(), '11:00')),
+  '指名した担当者の予約が入った時間は、その担当者の空きに出ない');
+select tests.ok(
+  (select count(*) = 1 from public.get_available_slots(tests.svc('肩こり整体'), tests.monday(), (select id from public.get_public_practitioners(tests.svc('肩こり整体')) where name = '施術者B'))
+   where start_at = tests.at(tests.monday(), '11:00')),
+  '別の担当者の空きには出る');
+select tests.throws(
+  $$select * from public.create_booking(tests.svc('肩こり整体'), tests.at(tests.monday(), '11:00'), '指名客2', '09030000002', '', null, 'returning',
+                                        (select id from public.get_public_practitioners(tests.svc('肩こり整体')) where name = '施術者A'))$$,
+  'SLOT_UNAVAILABLE', '指名した担当者が埋まっている時間は予約できない');
+select tests.throws(
+  $$select * from public.create_booking(tests.svc('肩こり整体'), tests.at(tests.monday(), '13:00'), '初診', '09030000003', '', null, 'new',
+                                        (select id from public.get_public_practitioners(tests.svc('肩こり整体')) where name = '施術者A'))$$,
+  'INVALID_INPUT', 'はじめての方は担当者を指名できない');
+select tests.ok(
+  (select practitioner_name = '施術者B' and not nominated
+   from public.create_booking(tests.svc('肩こり整体'), tests.at(tests.monday(), '11:00'), '指名なし', '09030000004', '', null, 'returning')),
+  '指名なしは空いている担当者に割り当てられ、指名なしとして保存される');
+reset role;
+select tests.login('00000000-0000-0000-0000-00000000000a');
+set local role authenticated;
+select tests.ok((select nominated from public.admin_booking_list where customer_name = '指名客'), '管理画面の予約一覧で指名の有無を読める');
+reset role;
+update public.app_settings set use_practitioners = false;
+set local role anon;
+select tests.ok((select count(*) = 0 from public.get_public_practitioners(tests.svc('肩こり整体'))), '施術者の管理を使っていないときは、指名できる担当者は表示されない');
+select tests.throws(
+  $$select * from public.create_booking(tests.svc('肩こり整体'), tests.at(tests.monday(), '14:00'), '指名客3', '09030000005', '', null, 'returning',
+                                        gen_random_uuid())$$,
+  'INVALID_INPUT', '施術者の管理を使っていないときは指名できない');
+reset role;
+delete from public.bookings;
 
 -- 受付可能期間・直前受付
 reset role;

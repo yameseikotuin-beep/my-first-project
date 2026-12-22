@@ -33,7 +33,7 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
     ['メニュー', `${booking.service_name}（${formatPrice(booking.price)}）`],
     ['施術スペース', booking.room_name],
     ...(data.settings.use_practitioners || booking.practitioner_name
-      ? [['担当施術者', booking.practitioner_name ?? '未割り当て'] as [string, React.ReactNode]]
+      ? [['担当施術者', `${booking.practitioner_name ?? '未割り当て'}${booking.nominated ? '（指名）' : ''}`] as [string, React.ReactNode]]
       : []),
     ['区分', booking.customer_type ? CUSTOMER_TYPE_LABEL[booking.customer_type] : '未設定'],
     ['お名前', booking.customer_name],
