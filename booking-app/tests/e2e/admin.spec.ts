@@ -258,6 +258,13 @@ test('施術スペース：使える日を限定した臨時ベッドは、そ�
   await expect(slotLink(page, nextMonday, '10:00')).toHaveCount(0);
   await expect(slotLink(page, nextMonday, '09:00')).toBeVisible();
 
+  // 予約カレンダー（日別）には、使える日だけ臨時ベッドの列が出る
+  await page.goto(`/admin/calendar?view=day&date=${monday}`);
+  await expect(page.getByText('E2E臨時ベッド')).toBeVisible();
+  await page.goto(`/admin/calendar?view=day&date=${nextMonday}`);
+  await expect(page.getByText('施術ベッド1')).toBeVisible();
+  await expect(page.getByText('E2E臨時ベッド')).toHaveCount(0);
+
   // 日付を削除すると、毎日使えるスペースに戻る
   await page.goto('/admin/rooms');
   await page.getByRole('link', { name: /E2E臨時ベッド/ }).click();

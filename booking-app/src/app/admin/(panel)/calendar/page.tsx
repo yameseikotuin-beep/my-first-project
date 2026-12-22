@@ -19,11 +19,12 @@ export default async function CalendarPage({ searchParams }: PageProps<'/admin/c
   const to = view === 'week' ? addDays(from, 6) : date;
 
   const supabase = await createClient();
-  const [settings, rooms, bookings, hours] = await Promise.all([
+  const [settings, rooms, bookings, hours, roomDates] = await Promise.all([
     getSettings(),
     listRooms(),
     listBookingsBetween(from, to),
     supabase.from('business_hours').select('open_time, close_time').eq('is_closed', false),
+    supabase.from('room_dates').select('room_id, available_date'),
   ]);
   const visible = bookings.filter((b) => showCancelled || b.status === 'confirmed');
 
@@ -38,12 +39,16 @@ export default async function CalendarPage({ searchParams }: PageProps<'/admin/c
   let columns: TimelineColumn[];
   if (view === 'day') {
     const used = new Set(visible.map((b) => b.room_id));
+    // 使える日を限定しているスペース（臨時ベッドなど）は、その日だけ列を出す（予約が入っていれば必ず出す）
+    const limited = new Set((roomDates.data ?? []).map((d) => d.room_id));
+    const usableToday = new Set((roomDates.data ?? []).filter((d) => d.available_date === date).map((d) => d.room_id));
+    const usable = (id: string) => !limited.has(id) || usableToday.has(id);
     columns = rooms
-      .filter((r) => r.is_active || used.has(r.id))
+      .filter((r) => (r.is_active && usable(r.id)) || used.has(r.id))
       .map((r) => ({
         key: r.id,
         label: r.name,
-        sub: r.is_active ? undefined : '利用停止中',
+        sub: !r.is_active ? '利用停止中' : !usable(r.id) ? '使える日以外' : undefined,
         bookings: visible.filter((b) => b.room_id === r.id),
       }));
   } else {
